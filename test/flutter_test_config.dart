@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ono/data/plan_content.dart';
 import 'package:ono/data/plan_import.dart';
@@ -39,5 +40,16 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
         .platformDispatcher
         .platformBrightnessTestValue = Brightness.dark;
   }
+  // Load every Inter weight before the tests: from Flutter 3.50 a font that
+  // finishes loading mid-test leaves a frame callback behind ("an animation
+  // is still running") and fails the test.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+  GoogleFonts.inter(fontWeight: FontWeight.w700);
+  GoogleFonts.inter(fontWeight: FontWeight.w800);
+  GoogleFonts.inter(fontWeight: FontWeight.w500);
+  GoogleFonts.inter(fontWeight: FontWeight.w400);
+  GoogleFonts.inter(fontWeight: FontWeight.w600);
+  await GoogleFonts.pendingFonts();
   await testMain();
 }

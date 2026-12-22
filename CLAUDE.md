@@ -351,7 +351,7 @@ flutter run -t lib/main_production.dart
 ```
 
 ## Testing
-- `flutter analyze` must report 0 issues.
+- `flutter analyze` must report 0 issues (on Flutter 3.50+ the only allowed notes are `package:flutter/material.dart` deprecation infos, 109 of them; moving to `material_ui` is a separate change). `test/flutter_test_config.dart` loads every bundled Inter weight before the tests: from Flutter 3.50 a font finishing loading mid-test fails it with "an animation is still running"; add a weight there when one is bundled.
 - `flutter test`:
   - `test/widget_test.dart` covers first run (welcome → commission), then commissions and opens every route, plus all content links, at 393×852 and 375×667. It fails on any runtime error, overflow or dead route.
   - `test/performance_test.dart` loads 500 days of history and fails if the streak, patterns, journal or merge get slow, or Today/Me/Log/Program/Growth/Review take too long to build. Per-day lookups go through `_logsByDay` (rebuilt only when the state changes); `patterns()` is cached per state and day.
