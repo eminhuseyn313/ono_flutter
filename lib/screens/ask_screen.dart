@@ -19,17 +19,66 @@ class AskScreen extends StatefulWidget {
 
 class _AskScreenState extends State<AskScreen> {
   final _text = TextEditingController();
+  final _woopText = TextEditingController();
   final _asked = <(String, AskAnswer, List<ToolEntry>)>[];
+
+  /// The WOOP walk-through: the answers so far, null when not running.
+  List<String>? _woop;
 
   @override
   void dispose() {
     _text.dispose();
+    _woopText.dispose();
     super.dispose();
+  }
+
+  void _woopNext(PersonalSystemProvider system) {
+    final t = _woopText.text.trim();
+    final answers = _woop;
+    if (t.isEmpty || answers == null) return;
+    final next = [...answers, t];
+    _woopText.clear();
+    if (next.length < PersonalSystemProvider.woopSteps.length) {
+      setState(() => _woop = next);
+      return;
+    }
+    final goal = system.saveWoopGoal(
+        wish: next[0], outcome: next[1], obstacle: next[2], plan: next[3]);
+    setState(() {
+      _woop = null;
+      _asked.insert(
+          0,
+          (
+            'Plan a goal with me',
+            goal == null
+                ? const AskAnswer('Not saved', [
+                    'You have ${PersonalSystemProvider.maxActiveGoals} goals: close one to plan another.'
+                  ], [('Your goals', '/goals')])
+                : AskAnswer('Your plan', [
+                    next[0],
+                    'Best part: ${next[1]}',
+                    goal.str('plan') ?? next[3],
+                    'Saved as a goal, due in three months.',
+                  ], [('Open the goal', '/goals/view?id=${goal.id}')]),
+            const <ToolEntry>[]
+          ));
+    });
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   void _ask(PersonalSystemProvider system, String question, {String? intent}) {
     final q = question.trim();
     if (q.isEmpty) return;
+    final which = intent ?? PersonalSystemProvider.askIntent(q);
+    if (which == 'woop' &&
+        system.activeGoals.length < PersonalSystemProvider.maxActiveGoals) {
+      setState(() {
+        _woop = [];
+        _woopText.clear();
+        _text.clear();
+      });
+      return;
+    }
     final answer = system.ask(intent ?? q, timeNow());
     final known = intent != null || PersonalSystemProvider.askIntent(q) != null || system.askedAbout(q) != null;
     final tools = known
@@ -84,6 +133,58 @@ class _AskScreenState extends State<AskScreen> {
             ),
           ),
         ),
+        if (_woop case final answers?) ...[
+          const SizedBox(height: 16),
+          OnoCard(
+            key: const Key('ask-woop-card'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    '${PersonalSystemProvider.woopSteps[answers.length].$1} · ${answers.length + 1} of ${PersonalSystemProvider.woopSteps.length}',
+                    style: AppText.eyebrow(color: AppColors.accent)),
+                const SizedBox(height: 6),
+                Text(PersonalSystemProvider.woopSteps[answers.length].$2,
+                    style: AppText.heading()),
+                if (answers.length == 3)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('If ${answers[2]}…',
+                        style: AppText.small(color: AppColors.greyLight)),
+                  ),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('ask-woop-field'),
+                  controller: _woopText,
+                  autofocus: true,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _woopNext(system),
+                  style: AppText.body(color: AppColors.white),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(() => _woop = null),
+                      child: const Text('Not now'),
+                    ),
+                    const Spacer(),
+                    ListenableBuilder(
+                      listenable: _woopText,
+                      builder: (_, __) => FilledButton(
+                        key: const Key('ask-woop-next'),
+                        onPressed: _woopText.text.trim().isEmpty
+                            ? null
+                            : () => _woopNext(system),
+                        child: Text(answers.length == 3 ? 'Save the goal' : 'Next'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
         for (final (q, a, tools) in _asked) ...[
           const SizedBox(height: 16),
           Align(

@@ -751,6 +751,24 @@ void main() {
     expect(find.byKey(const Key('me-section-people')), findsOneWidget);
   });
 
+  testWidgets('Ask ONO walks through WOOP and saves the goal with its if-then plan',
+      (tester) async {
+    final system = await _start(tester);
+    await _go(tester, '/ask');
+    await _tap(tester, find.byKey(const Key('ask-woop')));
+    for (final a in ['Run 10 km', 'Feeling strong', 'Tired after work', 'do the 10-minute version']) {
+      await tester.enterText(find.byKey(const Key('ask-woop-field')), a);
+      await tester.pump();
+      await _tap(tester, find.byKey(const Key('ask-woop-next')));
+    }
+    final g = system.activeGoals.single;
+    expect(g.text, 'Run 10 km');
+    expect(g.str('why'), 'Feeling strong');
+    expect(g.str('obstacle'), 'Tired after work');
+    expect(g.str('plan'), 'If tired after work, then I will do the 10-minute version');
+    expect(find.text('Your plan'), findsOneWidget);
+  });
+
   testWidgets('Ask ONO: a question, your own words, and ⌘K finds a tool', (tester) async {
     final system = await _start(tester);
     system.setPriority(system.logicalToday, 0, 'Call the bank about the loan');

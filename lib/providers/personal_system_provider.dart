@@ -1471,11 +1471,23 @@ class PersonalSystemProvider extends ChangeNotifier {
     ('learned', 'What have I learned?'),
     ('helps', 'What helps me?'),
     ('week', 'How was my week?'),
+    ('woop', 'Plan a goal with me'),
+  ];
+
+  /// The four WOOP steps Ask ONO walks through (Oettingen; mental
+  /// contrasting with an if-then plan, Wang et al. 2021): wish, best
+  /// outcome, the inner obstacle, and "if it happens, then I will…".
+  static const woopSteps = [
+    ('Wish', 'What do you want in the next three months? Hard but possible.'),
+    ('Outcome', 'Picture it done. What is the best part?'),
+    ('Obstacle', 'What in you is most likely to get in the way?'),
+    ('Plan', 'If that happens, then I will…'),
   ];
 
   // Specific topics first: on a tie ("next step for my goal") they win
   // over the general "now".
   static const _askWords = {
+    'woop': ['woop', 'wish', 'obstacle'],
     'week': ['week', 'weekly', 'recap', 'summary', 'review'],
     'goals': ['goal', 'goals', 'target', 'milestone', 'aim'],
     'slipping': ['slip', 'slipping', 'miss', 'missing', 'behind', 'skip', 'failing', 'stuck'],
@@ -1545,6 +1557,15 @@ class PersonalSystemProvider extends ChangeNotifier {
     final intent = _askWords.containsKey(textOrIntent) ? textOrIntent : askIntent(textOrIntent);
     final day = logicalToday;
     switch (intent) {
+      case 'woop':
+        return AskAnswer(
+            'Plan a goal',
+            [
+              activeGoals.length >= maxActiveGoals
+                  ? 'You have $maxActiveGoals goals: close one to plan another.'
+                  : 'Four questions: your wish, the best outcome, what could stop you, and your if-then plan.'
+            ],
+            const [('Your goals', '/goals')]);
       case 'week':
         final start = weekStartOf(day);
         final days = [
@@ -5763,6 +5784,29 @@ class PersonalSystemProvider extends ChangeNotifier {
       if (g.id == id) return g;
     }
     return null;
+  }
+
+  /// Saves a goal from Ask ONO's four WOOP answers, due in three months;
+  /// the plan keeps its "if …, then …" shape. Null when three goals are
+  /// already active.
+  LogEntry? saveWoopGoal(
+      {required String wish,
+      required String outcome,
+      required String obstacle,
+      required String plan}) {
+    final o = obstacle.trim();
+    var p = plan.trim();
+    if (p.isNotEmpty && !p.toLowerCase().startsWith('if ')) {
+      p = o.isEmpty ? p : 'If ${o[0].toLowerCase()}${o.substring(1)}, then I will ${p[0].toLowerCase()}${p.substring(1)}';
+    }
+    final d = logicalToday;
+    return saveGoal(
+      title: wish,
+      why: outcome,
+      obstacle: o,
+      plan: p,
+      deadline: DateTime(d.year, d.month + 3, d.day),
+    );
   }
 
   /// Creates a goal, or updates [id]'s. Returns the saved entry.
