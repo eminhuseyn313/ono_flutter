@@ -860,16 +860,27 @@ class PersonalSystemProvider extends ChangeNotifier {
     'pass': 'Emergency skip',
   };
 
-  /// Emergency skips per program month; unused ones don't roll over.
-  /// Each person sets their own (some lives are more volatile).
-  int get passesPerMonth => _state?.skipsPerMonth ?? 2;
+  /// Emergency skips per calendar week (Monday to Sunday); unused ones
+  /// don't roll over, and each Monday brings the budget back. Each person
+  /// sets their own (some lives are more volatile). Two a week by default,
+  /// shown as a budget (emergency reserves, Sharif & Shu).
+  int get passesPerWeek => _state?.skipsPerWeek ?? 2;
 
-  static const maxPassesPerMonth = 6;
+  static const maxPassesPerWeek = 3;
 
-  void setPassesPerMonth(int n) {
+  void setPassesPerWeek(int n) {
     final s = _state;
     if (s == null) return;
-    _update(s.copyWith(skipsPerMonth: n.clamp(0, maxPassesPerMonth)));
+    _update(s.copyWith(skipsPerWeek: n.clamp(0, maxPassesPerWeek)));
+  }
+
+  /// Skips used in the calendar week of [day].
+  int passesUsedInWeek(DateTime day) {
+    final from = weekStartOf(day), to = weekStartOf(day).plusDays(7);
+    return logsOf('hard_day')
+        .where((l) =>
+            l.str('kind') == 'pass' && !l.date.isBefore(from) && l.date.isBefore(to))
+        .length;
   }
 
   // Day-by-day lookups run for every day of the streak, so hard days and
@@ -932,10 +943,39 @@ class PersonalSystemProvider extends ChangeNotifier {
         .length;
   }
 
-  int get passesLeft => passesPerMonth - passesUsedInMonth(programMonth);
+  /// Skips left this week (from [logicalToday]).
+  int get passesLeft =>
+      (passesPerWeek - passesUsedInWeek(logicalToday)).clamp(0, maxPassesPerWeek);
+
+  /// A held day that follows a missed one: coming back is the win worth
+  /// marking (the strongest nudge in Milkman et al.'s 61,000-person
+  /// megastudy was a small reward for returning after a miss). Excused,
+  /// rest and paused days in between are skipped over.
+  bool isComebackDay(DateTime day) {
+    final d = dayOnly(day);
+    if (isExcused(d) || !isHeld(d)) return false;
+    final first = firstTickDay;
+    if (first == null) return false;
+    var prev = d.minusDays(1);
+    while (!prev.isBefore(dayOnly(journeyStart)) && (isExcused(prev) || isPaused(prev))) {
+      prev = prev.minusDays(1);
+    }
+    if (prev.isBefore(dayOnly(journeyStart)) || prev.isBefore(first)) return false;
+    return !isHeld(prev);
+  }
+
+  /// Comebacks in the calendar month of [day], up to it.
+  int comebacksInMonth(DateTime day) {
+    final d = dayOnly(day);
+    var n = 0;
+    for (var x = DateTime(d.year, d.month, 1); !x.isAfter(d); x = x.plusDays(1)) {
+      if (isComebackDay(x)) n++;
+    }
+    return n;
+  }
 
   /// Marks [day] (today or yesterday) as a hard day, or clears it with
-  /// null. A skip needs one left in that day's month. Returns false when
+  /// null. A skip needs one left in that day's week. Returns false when
   /// refused.
   bool setHardDay(DateTime day, String? kind, {String note = ''}) {
     final d = dayOnly(day);
@@ -948,8 +988,7 @@ class PersonalSystemProvider extends ChangeNotifier {
     }
     if (!hardDayKinds.containsKey(kind)) return false;
     if (kind == 'pass' && hardDayOn(d) != 'pass') {
-      final month = (programDayOf(d) - 1) ~/ 30 + 1;
-      if (passesUsedInMonth(month) >= passesPerMonth) return false;
+      if (passesUsedInWeek(d) >= passesPerWeek) return false;
     }
     _upsertDayLog('hard_day', d, {'kind': kind, 'note': note.trim()});
     return true;
@@ -1316,7 +1355,9 @@ class PersonalSystemProvider extends ChangeNotifier {
             '${cue.isEmpty ? '' : 'Your plan: $cue.\n'}\n'
             'Close your eyes for 20 seconds and picture the moment the cue '
             'happens and you do it.'
-            '${ruleOfTheWeek(d) == null ? '' : '\n\nA rule you wrote: "${ruleOfTheWeek(d)}"'}',
+            '${ruleOfTheWeek(d) == null ? '' : '\n\nA rule you wrote: "${ruleOfTheWeek(d)}"'}'
+            // A clean slate every Monday: the week's skips are back.
+            '${passesPerWeek == 0 ? '' : '\n\nA clean slate: $passesPerWeek ${passesPerWeek == 1 ? 'skip' : 'skips'} this week, for a day that can\'t happen.'}',
         cta: 'Commit',
         itemId: weakest.id,
       );

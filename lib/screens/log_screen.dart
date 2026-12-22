@@ -9,6 +9,7 @@ import '../models/personal_system.dart';
 import '../providers/personal_system_provider.dart';
 import 'checkin_screen.dart' show moodLabels;
 import '../theme/app_theme.dart';
+import '../widgets/log_calendar.dart';
 import '../widgets/ono_ui.dart';
 import '../time.dart';
 
@@ -177,6 +178,7 @@ class _LogScreenState extends State<LogScreen> {
   bool _opened = false;
   String _query = '';
   bool _all = false;
+  DateTime? _day;
 
   static const _recentDays = 30;
 
@@ -314,11 +316,18 @@ class _LogScreenState extends State<LogScreen> {
             .toList()
         : system.allLogs(_filters[_filter]);
     final matching = entries.where(_matches).toList();
-    // The last month by default; searching looks through everything.
+    final counts = <String, int>{};
+    for (final e in entries) {
+      counts.update(dateKey(e.date), (n) => n + 1, ifAbsent: () => 1);
+    }
+    // The last month by default; searching looks through everything; a
+    // day picked on the calendar shows only that day.
     final cutoff = dayOnly(timeNow()).minusDays(_recentDays);
-    final shown = _all || _query.trim().isNotEmpty
-        ? matching
-        : [for (final e in matching) if (!e.date.isBefore(cutoff)) e];
+    final shown = _day != null
+        ? [for (final e in matching) if (dateKey(e.date) == dateKey(_day!)) e]
+        : _all || _query.trim().isNotEmpty
+            ? matching
+            : [for (final e in matching) if (!e.date.isBefore(cutoff)) e];
     final hidden = matching.length - shown.length;
     final byDay = <String, List<LogEntry>>{};
     for (final e in shown) {
@@ -330,6 +339,39 @@ class _LogScreenState extends State<LogScreen> {
       title: 'Log',
       children: [
         const SizedBox(height: 16),
+        // Calendar first: the month at a glance.
+        if (system.hasStarted) ...[
+          LogCalendar(
+            counts: counts,
+            selected: _day,
+            onSelect: (d) => setState(() => _day = d),
+          ),
+          if (_day case final d?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      [
+                        _dayLabel(d),
+                        if (dayMarkWords(system, d) case final w when w.isNotEmpty)
+                          w.toUpperCase(),
+                      ].join(' · '),
+                      key: const Key('log-day-status'),
+                      style: AppText.eyebrow(),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('log-day-clear'),
+                    onPressed: () => setState(() => _day = null),
+                    child: const Text('Show all days'),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+        ],
         SizedBox(
           height: 40,
           child: ListView(
@@ -473,7 +515,7 @@ class _LogScreenState extends State<LogScreen> {
           const EmptyNote(
               'Nothing here yet. Wins, notes and every tool you use land in this log.')
         else if (shown.isEmpty)
-          const EmptyNote('Nothing matches.'),
+          EmptyNote(_day != null ? 'Nothing logged that day.' : 'Nothing matches.'),
         for (final day in byDay.keys) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
@@ -518,7 +560,7 @@ class _LogScreenState extends State<LogScreen> {
             ),
           ),
         ],
-        if (hidden > 0)
+        if (hidden > 0 && _day == null)
           Center(
             child: TextButton(
               key: const Key('log-earlier'),

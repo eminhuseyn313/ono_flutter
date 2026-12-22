@@ -967,7 +967,7 @@ class MeScreen extends StatelessWidget {
                 color: AppColors.mind,
                 title: 'Emergency skips',
                 subtitle:
-                    '${system.passesPerMonth} a month · for days you couldn\'t plan for',
+                    '${system.passesPerWeek} a week · for days you couldn\'t plan for',
                 onTap: () => _skipsSheet(context, system),
               ),
               const Divider(indent: 66),
@@ -1141,7 +1141,7 @@ class MeScreen extends StatelessWidget {
                 Text('Emergency skips', style: AppText.title()),
                 const SizedBox(height: 4),
                 Text(
-                    'A skip sets a day aside without breaking your streak. A small reserve keeps people going; a big one stops meaning anything. Most people do well with 2.',
+                    'A skip sets a day aside without breaking your streak. A small reserve keeps people going; a big one stops meaning anything. They come back every Monday. Most people do well with 2.',
                     style: AppText.small()),
                 const SizedBox(height: 14),
                 Wrap(
@@ -1149,13 +1149,13 @@ class MeScreen extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     for (var n = 0;
-                        n <= PersonalSystemProvider.maxPassesPerMonth;
+                        n <= PersonalSystemProvider.maxPassesPerWeek;
                         n++)
                       ChoiceChip(
-                        label: Text('$n a month'),
-                        selected: system.passesPerMonth == n,
+                        label: Text('$n a week'),
+                        selected: system.passesPerWeek == n,
                         onSelected: (_) {
-                          system.setPassesPerMonth(n);
+                          system.setPassesPerWeek(n);
                           Navigator.of(ctx).pop();
                         },
                       ),

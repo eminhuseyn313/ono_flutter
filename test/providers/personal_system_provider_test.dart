@@ -2116,16 +2116,17 @@ void main() {
     final rates = p.itemRates([_daysAgo(3), _daysAgo(1)]);
     expect(rates[nonNegotiables.first.id], 1.0);
 
-    // Two skips a program month (the one above was in month 1).
-    expect(p.passesLeft, 2);
-    expect(p.setHardDay(_today, 'pass'), isTrue);
+    // Two skips a calendar week: Wednesday's skip above is this week's
+    // first (_today is a Friday), and Monday brings them back.
     expect(p.passesLeft, 1);
-    expect(p.setHardDay(_today, 'minimum'), isTrue, reason: 'switching kind gives it back');
-    expect(p.passesLeft, 2);
     expect(p.setHardDay(_today, 'pass'), isTrue);
-    expect(p.setHardDay(_today.plusDays(1), 'pass'), isTrue);
-    expect(p.setHardDay(_today.plusDays(2), 'pass'), isFalse);
-    p.setHardDay(_today.plusDays(1), null);
+    expect(p.passesLeft, 0);
+    expect(p.setHardDay(_today, 'minimum'), isTrue, reason: 'switching kind gives it back');
+    expect(p.passesLeft, 1);
+    expect(p.setHardDay(_today, 'pass'), isTrue);
+    expect(p.setHardDay(_today.plusDays(1), 'pass'), isFalse, reason: 'two used this week');
+    expect(p.setHardDay(_today.plusDays(3), 'pass'), isTrue, reason: 'a new week');
+    p.setHardDay(_today.plusDays(3), null);
     p.setHardDay(_today, null);
     expect(p.hardDayOn(_today), isNull);
 
@@ -2217,19 +2218,38 @@ void main() {
     expect(p.programDay, 32);
   });
 
-  test('emergency skips per month are set per person and travel with backups',
+  test('emergency skips per week are set per person and travel with backups',
       () async {
     final p = await _commissioned();
-    expect(p.passesPerMonth, 2);
-    p.setPassesPerMonth(0);
+    expect(p.passesPerWeek, 2);
+    p.setPassesPerWeek(0);
     expect(p.setHardDay(_today, 'pass'), isFalse);
-    p.setPassesPerMonth(99);
-    expect(p.passesPerMonth, PersonalSystemProvider.maxPassesPerMonth);
-    p.setPassesPerMonth(4);
+    p.setPassesPerWeek(99);
+    expect(p.passesPerWeek, PersonalSystemProvider.maxPassesPerWeek);
+    p.setPassesPerWeek(1);
     final json = p.exportJson();
-    p.setPassesPerMonth(1);
+    p.setPassesPerWeek(2);
     expect(p.importJson(json), isTrue);
-    expect(p.passesPerMonth, 4);
+    expect(p.passesPerWeek, 1);
+  });
+
+  test('coming back after a miss is a comeback; excused days in between are skipped',
+      () async {
+    final p = await _commissioned();
+    // Held, missed, held: the third day is a comeback.
+    _hold(p, _daysAgo(6));
+    expect(p.isComebackDay(_daysAgo(4)), isFalse, reason: 'not held');
+    _hold(p, _daysAgo(4));
+    expect(p.isComebackDay(_daysAgo(4)), isTrue);
+    expect(p.isComebackDay(_daysAgo(6)), isFalse, reason: 'no miss before it');
+    // A skip between two held days is no miss.
+    _hold(p, _daysAgo(3));
+    _hold(p, _daysAgo(2));
+    expect(p.setHardDay(_daysAgo(1), 'pass'), isTrue);
+    _hold(p, _today);
+    expect(p.isComebackDay(_today), isFalse);
+    expect(p.comebacksInMonth(_today), 0, reason: 'October so far has none');
+    expect(p.comebacksInMonth(_daysAgo(2)), 1);
   });
 
   test('odyssey, energy audit and best self feed the brief and the setback screen',

@@ -217,6 +217,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     _FreshStartCard(fs: fs),
                     const SizedBox(height: 12),
                   ],
+                  // Coming back after a miss is the win worth marking.
+                  if (system.isComebackDay(today) &&
+                      !system.isDone('comeback:${dateKey(today)}')) ...[
+                    _ComebackCard(day: today),
+                    const SizedBox(height: 12),
+                  ],
                   _ModeCard(mode: _mode, now: _now),
                   _CheckinCard(now: _now),
                 ],
@@ -969,6 +975,78 @@ class _FreshStartCard extends StatelessWidget {
             system.setDone(fs.key, true);
             if (fs.route != null) context.push(fs.route!);
           }),
+        ],
+      ),
+    );
+  }
+}
+
+/// Today was held after a missed day: the comeback, marked (a small
+/// reward for returning after a miss lifted visits most in Milkman et al.'s
+/// 2021 megastudy), with this week's skips shown as a budget.
+class _ComebackCard extends StatelessWidget {
+  final DateTime day;
+  const _ComebackCard({required this.day});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final n = system.comebacksInMonth(day);
+    final per = system.passesPerWeek;
+    final left = system.passesLeft;
+    return OnoCard(
+      key: const ValueKey('comeback'),
+      color: AppColors.accent,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('COMEBACK', style: AppText.eyebrow(color: AppColors.ink)),
+          const SizedBox(height: 6),
+          Text('You came back. That counts more than the miss.',
+              style: AppText.heading().copyWith(color: AppColors.ink)),
+          const SizedBox(height: 4),
+          Text(
+              n == 1
+                  ? 'Your first comeback this month.'
+                  : '$n comebacks this month.',
+              style: AppText.small().copyWith(color: AppColors.ink)),
+          if (per > 0) ...[
+            const SizedBox(height: 10),
+            Semantics(
+              label: '$left of $per skips left this week',
+              excludeSemantics: true,
+              child: Row(children: [
+                for (var i = 0; i < per; i++)
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    width: 28,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i < left
+                          ? AppColors.ink
+                          : AppColors.ink.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text('$left of $per skips left this week',
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.small().copyWith(color: AppColors.ink)),
+                ),
+              ]),
+            ),
+          ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () =>
+                  system.setDone('comeback:${dateKey(day)}', true),
+              style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+              child: const Text('Got it'),
+            ),
+          ),
         ],
       ),
     );
@@ -2409,7 +2487,7 @@ Future<void> showHardDaySheet(BuildContext context, DateTime date) {
           // The sheet sits above the tabs, on the root navigator.
           Navigator.of(context, rootNavigator: true).pop();
           if (!system.setHardDay(date, kind)) {
-            toast(context, 'No emergency skips left this month.');
+            toast(context, 'No emergency skips left this week.');
           }
         },
       );
@@ -2436,7 +2514,7 @@ Future<void> showHardDaySheet(BuildContext context, DateTime date) {
             option('sick', Icons.healing_outlined, 'Sick day',
                 'Rest is the plan. Nothing is expected; your streak waits for you.'),
             option('pass', Icons.flash_on_outlined, 'Emergency skip',
-                'Something you couldn\'t plan for. ${system.passesLeft} of ${system.passesPerMonth} left this month; your streak waits.',
+                'Something you couldn\'t plan for. ${system.passesLeft} of ${system.passesPerWeek} left this week; your streak waits.',
                 enabled: system.passesLeft > 0),
           ],
         ),
@@ -2469,7 +2547,7 @@ class _HardDayCard extends StatelessWidget {
         ),
       'pass' => (
           'Emergency skip',
-          'Today is set aside. ${system.passesLeft} left this month. Tomorrow, start with the first item.'
+          'Today is set aside. ${system.passesLeft} left this week. Tomorrow, start with the first item.'
         ),
       _ => (
           'Welcome back',

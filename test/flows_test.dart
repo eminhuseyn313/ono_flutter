@@ -135,6 +135,63 @@ void main() {
         contains('Ask finance for last year\'s numbers'));
   });
 
+  testWidgets('a comeback after a missed day is marked on Today, then put away',
+      (tester) async {
+    final system = await _start(tester);
+    final today = system.logicalToday;
+    void hold(DateTime d) {
+      for (final id in system.itemIdsOn(d)) {
+        if (!system.isChecked(d, id)) system.toggleCheck(d, id);
+      }
+    }
+    hold(today.minusDays(2));
+    hold(today);
+    expect(system.isComebackDay(today), isTrue);
+    await _go(tester, '/home');
+    await _reach(tester, find.byKey(const ValueKey('comeback')));
+    expect(find.text('You came back. That counts more than the miss.'), findsOneWidget);
+    expect(find.textContaining('skips left this week'), findsOneWidget);
+    await _tap(tester, find.text('Got it'));
+    expect(find.byKey(const ValueKey('comeback')), findsNothing);
+  });
+
+  testWidgets('Log calendar: marks each day, flips months, shows one day',
+      (tester) async {
+    final system = await _start(tester);
+    final today = system.logicalToday;
+    for (final id in system.itemIdsOn(today.minusDays(2))) {
+      system.toggleCheck(today.minusDays(2), id);
+    }
+    system.toggleCheck(today.minusDays(1), system.itemIdsOn(today).first);
+    system.addLog('win', text: 'Shipped the draft', date: today.minusDays(2));
+    await _go(tester, '/log');
+    expect(find.byKey(const Key('log-calendar')), findsOneWidget);
+    // Started 10 days ago: the month before is there when the start was in it.
+    final back = tester.widget<IconButton>(find.byKey(const Key('log-month-back')));
+    expect(back.onPressed != null,
+        today.minusDays(10).month != today.month || today.minusDays(10).year != today.year);
+    final forward = tester.widget<IconButton>(find.byKey(const Key('log-month-forward')));
+    expect(forward.onPressed, isNull, reason: 'no months after this one');
+    final held = find.byKey(ValueKey('log-day-${dateKey(today.minusDays(2))}'));
+    expect(
+        tester.getSemantics(held).label,
+        allOf(contains('Held'), contains('1 entry')));
+    expect(tester.getSemantics(
+            find.byKey(ValueKey('log-day-${dateKey(today.minusDays(1))}'))).label,
+        contains('just information'));
+    await tester.tap(held);
+    await _pumpFor(tester, const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('log-day-status')), findsOneWidget);
+    await _reach(tester, find.textContaining('Shipped the draft'));
+    for (var i = 0; i < 30 && find.byKey(const Key('log-month-back')).evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 250));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byKey(const Key('log-day-clear')));
+    await _pumpFor(tester, const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('log-day-status')), findsNothing);
+  });
+
   testWidgets('kindness day: pick today, log an act', (tester) async {
     final system = await _start(tester);
     await _go(tester, '/kindness');

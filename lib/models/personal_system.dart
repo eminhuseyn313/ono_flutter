@@ -391,8 +391,13 @@ class PersonalSystemState {
   final Map<String, CardSchedule> cardSchedules;
   final List<StudyCard> customCards;
 
-  /// Emergency skips allowed per program month (hard days).
+  /// Emergency skips allowed per program month (hard days). Kept for old
+  /// copies; the budget is now [skipsPerWeek].
   final int skipsPerMonth;
+
+  /// Emergency skips allowed per calendar week (Emin, 22 Dec 2026: two a
+  /// week, as in the emergency-reserves research).
+  final int skipsPerWeek;
 
   /// Length of the program in days: 90, 180, 360 or 540 (30-day months,
   /// 90-day quarters).
@@ -418,6 +423,7 @@ class PersonalSystemState {
     this.cardSchedules = const {},
     this.customCards = const [],
     this.skipsPerMonth = 2,
+    this.skipsPerWeek = 2,
     this.programDays = 540,
     this.cycle = 1,
   });
@@ -439,6 +445,7 @@ class PersonalSystemState {
     Map<String, CardSchedule>? cardSchedules,
     List<StudyCard>? customCards,
     int? skipsPerMonth,
+    int? skipsPerWeek,
     int? programDays,
     int? cycle,
   }) =>
@@ -459,6 +466,7 @@ class PersonalSystemState {
         cardSchedules: cardSchedules ?? this.cardSchedules,
         customCards: customCards ?? this.customCards,
         skipsPerMonth: skipsPerMonth ?? this.skipsPerMonth,
+        skipsPerWeek: skipsPerWeek ?? this.skipsPerWeek,
         programDays: programDays ?? this.programDays,
         cycle: cycle ?? this.cycle,
       );
@@ -482,6 +490,7 @@ class PersonalSystemState {
             cardSchedules.map((k, v) => MapEntry(k, v.toJson())),
         'custom_cards': customCards.map((c) => c.toJson()).toList(),
         'skips_per_month': skipsPerMonth,
+        'skips_per_week': skipsPerWeek,
         'program_days': programDays,
         'cycle': cycle,
       };
@@ -523,6 +532,7 @@ class PersonalSystemState {
               k, CardSchedule.fromJson(Map<String, dynamic>.from(v as Map)))),
       customCards: list(json['custom_cards'], StudyCard.fromJson),
       skipsPerMonth: (json['skips_per_month'] as num?)?.toInt() ?? 2,
+      skipsPerWeek: (json['skips_per_week'] as num?)?.toInt() ?? 2,
       programDays: (json['program_days'] as num?)?.toInt() ?? 540,
       cycle: (json['cycle'] as num?)?.toInt() ?? 1,
     );
