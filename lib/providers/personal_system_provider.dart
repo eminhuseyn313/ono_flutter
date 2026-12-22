@@ -2649,6 +2649,32 @@ class PersonalSystemProvider extends ChangeNotifier {
     return l.isEmpty ? null : l.last.number('asleep_h')?.toDouble();
   }
 
+  /// Average hours slept over the last 7 mornings: Apple Health where
+  /// synced, else the check-in's answer. Null with fewer than 3 nights.
+  double? get sleepLastWeek {
+    final hours = <double>[];
+    for (var i = 0; i < 7; i++) {
+      final d = logicalToday.minusDays(i);
+      final h = sleepHoursFor(d) ??
+          logsOn(d, 'checkin').lastOrNull?.number('sleep')?.toDouble();
+      if (h != null && h > 0) hours.add(h);
+    }
+    if (hours.length < 3) return null;
+    return hours.reduce((a, b) => a + b) / hours.length;
+  }
+
+  /// Active goals ahead, on track or reached, of those that can be judged.
+  ({int good, int judged}) get goalsOnTrack {
+    var good = 0, judged = 0;
+    for (final g in activeGoals) {
+      final pace = goalPace(g);
+      if (pace == null) continue;
+      judged++;
+      if (const {'ahead', 'on track', 'reached'}.contains(pace)) good++;
+    }
+    return (good: good, judged: judged);
+  }
+
   // ── Priorities ───────────────────────────────────────────────────────
 
   List<String> prioritiesFor(DateTime date) {

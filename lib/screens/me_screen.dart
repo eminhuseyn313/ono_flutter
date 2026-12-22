@@ -112,6 +112,27 @@ class MeScreen extends StatelessWidget {
                             system.cycle > 1 ? 'held this program' : 'days held')),
                 ],
               ),
+              // Tiles at a glance (Me A): goals and sleep, once there is
+              // something real to show.
+              if (system.goalsOnTrack.judged > 0 || system.sleepLastWeek != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  key: const Key('me-tiles'),
+                  children: [
+                    if (system.goalsOnTrack case final g when g.judged > 0)
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => context.push('/goals'),
+                          child: StatTile('${g.good} of ${g.judged}', 'goals on track'),
+                        ),
+                      ),
+                    if (system.sleepLastWeek case final h?)
+                      Expanded(
+                        child: StatTile(h.toStringAsFixed(1), 'sleep, last 7', unit: ' h'),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 16),
               ThinBar(
                   value: system.hasStarted

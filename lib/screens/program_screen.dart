@@ -138,6 +138,49 @@ class _Journey extends StatelessWidget {
                 ? 'Dots: milestones. Squares: every day\'s Daily 10 — the brighter, the higher. Tap a month.'
                 : 'Each square is a day — the brighter, the more of your daily list you held.',
             style: AppText.small().copyWith(fontSize: 11.5)),
+        const SizedBox(height: 14),
+        // Month cards (Program B): every month so far and the next one,
+        // swiped sideways, the current one first in view.
+        if (system.hasStarted) _MonthCards(month: month, builtIn: builtIn),
+        if (system.activeGoals.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          OnoCard(
+            key: const Key('program-goals'),
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('GOALS', style: AppText.eyebrow()),
+                for (final g in system.activeGoals)
+                  InkWell(
+                    onTap: () => context.push('/goals/view?id=${g.id}'),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(g.text,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.body(color: AppColors.white)),
+                          ),
+                          if (system.goalPace(g) case final pace?)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8, right: 8),
+                              child: Text(pace,
+                                  style: AppText.small(
+                                      color: const {'behind', 'past due'}.contains(pace)
+                                          ? AppColors.danger
+                                          : AppColors.accent)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         OnoCard(
           padding: const EdgeInsets.all(20),
@@ -983,6 +1026,108 @@ class _LaneCardState extends State<_LaneCard> {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// One card per month: what was grown and held in each closed month, where
+/// this one stands, and when the next one's area gets chosen.
+class _MonthCards extends StatefulWidget {
+  final int month;
+  final bool builtIn;
+  const _MonthCards({required this.month, required this.builtIn});
+
+  @override
+  State<_MonthCards> createState() => _MonthCardsState();
+}
+
+class _MonthCardsState extends State<_MonthCards> {
+  static const _width = 150.0;
+  late final _scroll = ScrollController(
+      initialScrollOffset: ((widget.month - 1) * (_width + 10)).toDouble());
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final month = widget.month;
+    final last = (month + 1).clamp(1, system.programMonths);
+    // Grows with the person's text size, so two-line names still fit.
+    return SizedBox(
+      height: 24 + MediaQuery.textScalerOf(context).scale(1) * 104,
+      child: ListView.separated(
+        key: const Key('program-months'),
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        itemCount: last,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          final m = i + 1;
+          final area = system.focusArea(m);
+          final held = system.monthHeld(m);
+          final String line;
+          if (m < month) {
+            line = 'Held ${held.held}/${held.counted}';
+          } else if (m == month) {
+            line = 'Day ${system.dayOfMonth}'
+                '${area == null ? '' : ' · ${system.repsIn(area.id, m).length} reps'}';
+          } else {
+            line = 'Pick in ${30 - system.dayOfMonth + 1} days';
+          }
+          final current = m == month;
+          return SizedBox(
+            width: _width,
+            child: Material(
+              color: current ? AppColors.navy : AppColors.card,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                key: Key('program-month-$m'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => widget.builtIn
+                    ? context.push('/month/$m')
+                    : m >= month
+                        ? context.push(m > month ? '/growth?next=1' : '/growth')
+                        : null,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('MONTH $m',
+                          style: AppText.eyebrow(
+                              color: current ? AppColors.accent : AppColors.grey)),
+                      const SizedBox(height: 4),
+                      Text(
+                          area?.name ??
+                              (widget.builtIn && (monthThemes[m] ?? '').isNotEmpty
+                                  ? monthThemes[m]!
+                                  : m < month
+                                      ? 'No area chosen'
+                                      : m == month
+                                          ? 'Choose an area'
+                                          : 'Next month'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.body(color: AppColors.white)),
+                      const Spacer(),
+                      Text(line,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.small()),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
