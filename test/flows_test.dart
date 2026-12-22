@@ -192,6 +192,22 @@ void main() {
     expect(find.byKey(const Key('log-day-status')), findsNothing);
   });
 
+  testWidgets('Today leads with one thing now; Done ticks it and the next comes up',
+      (tester) async {
+    final system = await _start(tester);
+    final today = system.logicalToday;
+    system.setPriority(today, 0, 'Send the proposal draft');
+    system.setPriority(today, 1, 'Call the bank');
+    await _go(tester, '/home');
+    expect(find.byKey(const ValueKey('today-now')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('today-now')),
+        matching: find.text('Send the proposal draft')), findsOneWidget);
+    await _tap(tester, find.byKey(const Key('today-now-done')));
+    expect(system.priorityDone(today, 0), isTrue);
+    expect(find.descendant(of: find.byKey(const ValueKey('today-now')),
+        matching: find.text('Call the bank')), findsOneWidget);
+  });
+
   testWidgets('kindness day: pick today, log an act', (tester) async {
     final system = await _start(tester);
     await _go(tester, '/kindness');

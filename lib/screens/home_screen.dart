@@ -180,6 +180,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 }),
               ),
               const SizedBox(height: 18),
+              // One thing now, first.
+              if (!_yesterday && system.hasStarted) ...[
+                _NowCard(day: today, now: _now),
+                const SizedBox(height: 16),
+              ],
               if (!system.hasStarted)
                 _CountdownCard(days: system.daysUntilStart)
               else ...[
@@ -442,6 +447,102 @@ class _Header extends StatelessWidget {
         const SizedBox(height: 6),
         Text(greeting, style: AppText.title()),
       ],
+    );
+  }
+}
+
+/// The one thing to do now: the first open one of today's three, else
+/// an open item for this time of day, else what Ask ONO's "now" says. One
+/// tap marks it done; Focus starts a deep-work block on it.
+class _NowCard extends StatelessWidget {
+  final DateTime day;
+  final DateTime now;
+  const _NowCard({required this.day, required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final pr = system.prioritiesFor(day);
+    final i = [
+      for (var k = 0; k < 3; k++)
+        if (pr[k].trim().isNotEmpty && !system.priorityDone(day, k)) k
+    ].firstOrNull;
+    final set = [for (var k = 0; k < 3; k++) if (pr[k].trim().isNotEmpty) k];
+    final doneThree = set.where((k) => system.priorityDone(day, k)).length;
+    final String title;
+    final String why;
+    VoidCallback? done;
+    String? route;
+    if (i != null) {
+      title = pr[i].trim();
+      why = 'Today\'s three · $doneThree of ${set.length} done';
+      done = () {
+        HapticFeedback.mediumImpact();
+        system.togglePriority(day, i);
+      };
+    } else {
+      final a = system.ask('now', now);
+      title = a.lines.isEmpty ? a.title : a.lines.first;
+      why = a.lines.length > 1 ? a.lines[1] : a.title;
+      final when = now.hour < 11 ? 'morning' : now.hour < 17 ? 'day' : 'evening';
+      final open = [
+        for (final n in system.itemsOn(day))
+          if (!system.isChecked(day, n.id)) n
+      ];
+      final item = open.where((n) => n.when == when).firstOrNull ?? open.firstOrNull;
+      if (item != null && item.title == title) {
+        done = () {
+          HapticFeedback.mediumImpact();
+          system.toggleCheck(day, item.id);
+        };
+        route = item.route;
+      } else if (a.actions.isNotEmpty && a.actions.first.$2 != '/home') {
+        route = a.actions.first.$2;
+      }
+    }
+    return OnoCard(
+      key: const ValueKey('today-now'),
+      color: AppColors.navy,
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('NOW', style: AppText.eyebrow(color: AppColors.accent)),
+          const SizedBox(height: 6),
+          Text(title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.serif(size: 22)),
+          const SizedBox(height: 4),
+          Text(why, style: AppText.small()),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (done != null)
+                FilledButton.icon(
+                  key: const Key('today-now-done'),
+                  onPressed: done,
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: const Text('Done'),
+                ),
+              if (route != null)
+                OutlinedButton(
+                  key: const Key('today-now-open'),
+                  onPressed: () => context.push(route!),
+                  child: const Text('Open it'),
+                ),
+              OutlinedButton.icon(
+                key: const Key('today-now-focus'),
+                onPressed: () => context.push('/focus'),
+                icon: const Icon(Icons.timer_outlined, size: 18),
+                label: const Text('Focus'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
