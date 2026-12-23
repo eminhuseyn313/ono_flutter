@@ -1800,6 +1800,9 @@ class _PromptsState extends State<_Prompts> {
       if (system.caregiverCheckDue)
         _row(context, Icons.volunteer_activism_outlined, AppColors.social,
             'And how are you?', 'Once a month: how heavy caring has felt', '/carer'),
+      if (system.wellbeingDue)
+        _row(context, Icons.sentiment_satisfied_alt_outlined, AppColors.body, 'How has life been?',
+            'Five questions, under a minute: your wellbeing this month', '/wellbeing'),
       if (system.moneyCheckDue)
         _row(context, Icons.savings_outlined, AppColors.body, 'Money check-in',
             'Ten minutes: in, out, set aside, one decision', '/money'),

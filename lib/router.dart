@@ -62,6 +62,7 @@ import 'screens/tools_screen.dart';
 import 'screens/mind_tools_screens.dart';
 import 'screens/month_review_screen.dart';
 import 'screens/together_screens.dart';
+import 'screens/wellbeing_screen.dart';
 import 'screens/brag_screen.dart';
 import 'screens/need_screen.dart';
 import 'screens/day_screen.dart';
@@ -182,6 +183,7 @@ const appRoutes = [
   '/negotiate',
   '/rehearse',
   '/sleep',
+  '/wellbeing',
   '/visibility',
   '/brag',
   '/need',
@@ -320,6 +322,7 @@ GoRouter createRouter(AuthProvider authProvider,
       _slide('/negotiate', (_) => const NegotiationsScreen()),
       _slide('/rehearse', (_) => const RehearseScreen()),
       _slide('/sleep', (_) => const SleepScreen()),
+      _slide('/wellbeing', (_) => const WellbeingScreen()),
       _slide('/visibility', (_) => const VisibilityScreen()),
       _slide('/know', (s) => KnowScreen(personId: s.uri.queryParameters['id'])),
       _slide('/change', (_) => const ChangeScreen()),

@@ -198,6 +198,8 @@ const List<ToolEntry> toolIndex = [
       words: ['exercise', 'walk', 'run', 'workout', 'sport']),
   ToolEntry('Steady sleep', 'One wake time, rules that work, your week\'s spread', '/sleep', 'Body',
       words: ['sleep', 'insomnia', 'tired', 'wake', 'bed', 'night', 'caffeine']),
+  ToolEntry('Wellbeing', 'Five questions once a month: is life getting better?', '/wellbeing', 'Body',
+      words: ['wellbeing', 'happy', 'happiness', 'mood', 'low', 'down', 'life', 'who-5']),
   ToolEntry('Care', 'Check-ups, haircut, nails, the car — due dates and bookings', '/upkeep', 'Body',
       words: ['doctor', 'dentist', 'blood tests', 'checkup', 'barber', 'haircut', 'nails',
         'manicure', 'beard', 'grooming', 'skin', 'self-care', 'car', 'appointment', 'upkeep']),

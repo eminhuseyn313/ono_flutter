@@ -298,6 +298,7 @@ class _LogScreenState extends State<LogScreen> {
                   'life_story',
                   'remembrance',
                   'load_check',
+                  'wellbeing',
                   'transition',
                   'care_details',
                   'metta',

@@ -114,7 +114,9 @@ class MeScreen extends StatelessWidget {
               ),
               // Tiles at a glance (Me A): goals and sleep, once there is
               // something real to show.
-              if (system.goalsOnTrack.judged > 0 || system.sleepLastWeek != null) ...[
+              if (system.goalsOnTrack.judged > 0 ||
+                  system.sleepLastWeek != null ||
+                  system.latestWellbeing != null) ...[
                 const SizedBox(height: 12),
                 Row(
                   key: const Key('me-tiles'),
@@ -129,6 +131,13 @@ class MeScreen extends StatelessWidget {
                     if (system.sleepLastWeek case final h?)
                       Expanded(
                         child: StatTile(h.toStringAsFixed(1), 'sleep, last 7', unit: ' h'),
+                      ),
+                    if (system.latestWellbeing case final w?)
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => context.push('/wellbeing'),
+                          child: StatTile('${w.score}', 'wellbeing', unit: '/100'),
+                        ),
                       ),
                   ],
                 ),
@@ -242,6 +251,17 @@ class MeScreen extends StatelessWidget {
                     ? 'One wake time and a few rules that work'
                     : 'Wake times within ${system.wakeSpread(system.logicalToday)} min this week',
                 onTap: () => context.push('/sleep'),
+              ),
+              const Divider(indent: 66),
+              LinkRow(
+                icon: Icons.sentiment_satisfied_alt_outlined,
+                color: AppColors.body,
+                title: 'Wellbeing',
+                subtitle: switch (system.latestWellbeing) {
+                  null => 'Five questions once a month: is life getting better?',
+                  final w => '${w.score} / 100${w.change == null ? '' : ' · ${w.change! >= 0 ? '+' : ''}${w.change} since last time'}',
+                },
+                onTap: () => context.push('/wellbeing'),
               ),
             ],
           ),

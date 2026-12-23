@@ -5138,6 +5138,70 @@ class PersonalSystemProvider extends ChangeNotifier {
   bool get caregiverCheckDue =>
       hasStarted && peopleInCare.isNotEmpty && dayOfMonth >= 25 && caregiverCheckFor(programMonth) == null;
 
+  // ── Wellbeing, once a month (WHO-5) ──────────────────────────────────
+
+  /// The WHO-5 Well-Being Index (WHO 1998; Topp et al. 2015): five
+  /// statements about the last two weeks, each 0–5. Shows whether life is
+  /// getting better, not only whether the list was ticked. Not a diagnosis.
+  static const wellbeingQuestions = [
+    'I have felt cheerful and in good spirits',
+    'I have felt calm and relaxed',
+    'I have felt active and vigorous',
+    'I woke up feeling fresh and rested',
+    'My daily life has been filled with things that interest me',
+  ];
+
+  /// Answers from 5 (all of the time) down to 0 (at no time).
+  static const wellbeingAnswers = [
+    'All of the time',
+    'Most of the time',
+    'More than half the time',
+    'Less than half the time',
+    'Some of the time',
+    'At no time',
+  ];
+
+  /// Under this, wellbeing is lower than most people report (the WHO-5's
+  /// own cut-off); the screen then suggests talking to someone.
+  static const lowWellbeing = 50;
+
+  LogEntry? wellbeingFor(int month) =>
+      logsOf('wellbeing').where((l) => atMonth(l, month)).firstOrNull;
+
+  /// Saves this month's answers (five values 0–5); asking again this month
+  /// replaces them. Returns the score out of 100.
+  int saveWellbeing(List<int> answers) {
+    final a = [for (final v in answers.take(5)) v.clamp(0, 5)];
+    final score = a.fold<int>(0, (s, v) => s + v) * 4;
+    final data = {'month': programMonth, 'answers': a, 'score': score};
+    final e = wellbeingFor(programMonth);
+    if (e == null) {
+      addLog('wellbeing', date: monthStart(programMonth), data: data);
+    } else {
+      updateLog(e.copyWith(data: data));
+    }
+    return score;
+  }
+
+  /// Every check so far, oldest first, as (day, score out of 100).
+  List<({DateTime x, double y})> get wellbeingSeries => [
+        for (final l in logsOf('wellbeing').reversed)
+          if (l.number('score') != null) (x: l.date, y: l.number('score')!.toDouble()),
+      ];
+
+  /// The latest score and the change since the check before (null for the
+  /// first).
+  ({int score, int? change})? get latestWellbeing {
+    final s = wellbeingSeries;
+    if (s.isEmpty) return null;
+    final last = s.last.y.round();
+    return (score: last, change: s.length > 1 ? last - s[s.length - 2].y.round() : null);
+  }
+
+  /// From day 25 of a program month until this month's is done.
+  bool get wellbeingDue =>
+      hasStarted && dayOfMonth >= 25 && wellbeingFor(programMonth) == null;
+
   DateTime? upkeepExpires(LogEntry u) => DateTime.tryParse(u.str('expires') ?? '');
 
   /// Renewed: the new expiry date.

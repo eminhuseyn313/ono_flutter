@@ -856,6 +856,29 @@ void main() {
     tester.view.reset();
   });
 
+  testWidgets('wellbeing: five answers, a score out of 100, then the change', (tester) async {
+    final system = await _start(tester);
+    await _go(tester, '/wellbeing');
+    // "Most of the time" (4) for each: 20 of 25 → 80.
+    for (var i = 0; i < 5; i++) {
+      expect(find.byKey(const Key('wellbeing-question')), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('wellbeing-answer-1')));
+    }
+    expect(find.byKey(const Key('wellbeing-result')), findsOneWidget);
+    expect(find.text('80'), findsOneWidget);
+    expect(system.latestWellbeing?.score, 80);
+    expect(system.wellbeingDue, isFalse);
+    // Asked again this month, it replaces the answers: "At no time" → 0,
+    // with the help line under 50.
+    await _tap(tester, find.byKey(const Key('wellbeing-again')));
+    for (var i = 0; i < 5; i++) {
+      await _tap(tester, find.byKey(const Key('wellbeing-answer-5')));
+    }
+    expect(system.logsOf('wellbeing'), hasLength(1));
+    expect(system.latestWellbeing?.score, 0);
+    expect(find.byKey(const Key('support-link')), findsOneWidget);
+  });
+
   testWidgets('delete my account: type DELETE, the data and the sign-in go', (tester) async {
     final system = await _start(tester);
     system.addLog('win', text: 'Something to lose');
