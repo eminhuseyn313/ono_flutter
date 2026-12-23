@@ -1239,6 +1239,26 @@ class PersonalSystemProvider extends ChangeNotifier {
   /// Days held in the current program month.
   int get daysHeldThisMonth => statsForMonth(programMonth).daysHeld;
 
+  /// This program month so far, as the person lived it: days held of the
+  /// days that count — from the first tick, without excused or paused
+  /// days, and today only once it holds.
+  ({int held, int counted}) get heldThisMonth {
+    final first = firstTickDay;
+    if (first == null || !hasStarted) return (held: 0, counted: 0);
+    final today = logicalToday;
+    var from = monthStart(programMonth);
+    if (first.isAfter(from)) from = dayOnly(first);
+    var held = 0, counted = 0;
+    for (var d = from; !d.isAfter(today); d = d.plusDays(1)) {
+      if (isExcused(d) || isPaused(d)) continue;
+      final h = isHeld(d);
+      if (d == today && !h) continue;
+      counted++;
+      if (h) held++;
+    }
+    return (held: held, counted: counted);
+  }
+
   /// Days held (7+/10) since the program started.
   int get daysHeld {
     var n = 0;
@@ -1270,14 +1290,20 @@ class PersonalSystemProvider extends ChangeNotifier {
   /// held of those counted, the steadiest item and the one that slips
   /// most. Null until 7 days count.
   String? get latelyLine {
-    final today = dayOnly(_now);
+    final today = logicalToday;
+    final first = firstTickDay;
+    // Nothing ticked yet: no verdict on a list they haven't started.
+    if (first == null) return null;
+    // Days before the first tick aren't misses: they weren't using it yet.
+    final from = first.isAfter(journeyStart) ? dayOnly(first) : dayOnly(journeyStart);
     final days = [
       for (var i = 1; i <= 30; i++)
-        if (!today.minusDays(i).isBefore(journeyStart)) today.minusDays(i)
+        if (!today.minusDays(i).isBefore(from)) today.minusDays(i),
+      // Today counts once it's held.
+      if (isHeld(today)) today,
     ];
     final counted = [for (final d in days) if (!isExcused(d) && !isPaused(d)) d];
-    // Nothing ticked yet: no verdict on a list they haven't started.
-    if (counted.length < 7 || firstTickDay == null) return null;
+    if (counted.length < 7) return null;
     final held = counted.where(isHeld).length;
     final rates = itemRates(counted).entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -2662,8 +2688,15 @@ class PersonalSystemProvider extends ChangeNotifier {
       if (w.minutes <= 0 || w.id.isEmpty) continue;
       final id = 'hw_${w.id}';
       if (isDone('health:off:$id')) continue;
-      if (_state?.logs.any((l) => l.id == id) ?? true) continue;
-      addLog('move', date: day, id: id, data: {
+      final had = _state?.logs.where((l) => l.id == id).firstOrNull;
+      if (had != null) {
+        // Imported before with the time of the import: give it the time
+        // the workout started.
+        if (had.createdAt != w.start) updateLog(had.copyWith(createdAt: w.start, date: dayOnly(w.start)));
+        continue;
+      }
+      if (_state == null) continue;
+      addLog('move', date: dayOnly(w.start), at: w.start, id: id, data: {
         'kind': w.kind,
         'minutes': w.minutes,
         'vigorous': w.vigorous,
@@ -2755,8 +2788,9 @@ class PersonalSystemProvider extends ChangeNotifier {
     final hours = <double>[];
     for (var i = 0; i < 7; i++) {
       final d = logicalToday.minusDays(i);
-      final h = sleepHoursFor(d) ??
-          logsOn(d, 'checkin').lastOrNull?.number('sleep')?.toDouble();
+      // What they told the check-in wins over what Health measured.
+      final h = logsOn(d, 'checkin').lastOrNull?.number('sleep')?.toDouble() ??
+          sleepHoursFor(d);
       if (h != null && h > 0) hours.add(h);
     }
     if (hours.length < 3) return null;
@@ -2845,11 +2879,14 @@ class PersonalSystemProvider extends ChangeNotifier {
       {DateTime? date,
       String text = '',
       Map<String, dynamic> data = const {},
-      String? id}) {
+      String? id,
+      DateTime? at}) {
     final s = _state;
     if (s == null) return null;
     var e = _entry(type, date ?? _now, text: text, data: data);
     if (id != null) e = e.copyWith(id: id);
+    // When it happened, if not now (a workout read from Apple Health).
+    if (at != null) e = e.copyWith(createdAt: at);
     _update(s.copyWith(logs: [...s.logs, e]), reschedule: type == 'pennebaker');
     return e;
   }

@@ -188,34 +188,8 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!system.hasStarted)
                 _CountdownCard(days: system.daysUntilStart)
               else ...[
-                Center(
-                  child: Semantics(
-                    label: '${system.scoreFor(date)} of ${system.itemIdsOn(date).length} daily items done${_yesterday ? ' yesterday' : ' today'}',
-                    child: GestureDetector(
-                    onTap: () => context.go('/program?tab=1'),
-                    child: DayDial(
-                      now: _now,
-                      // A smaller dial on short phones keeps the daily list
-                      // closer to the top.
-                      size: MediaQuery.sizeOf(context).height < 700 ? 220 : 280,
-                      schedule: system.scheduleFor(date),
-                      ticks: [
-                        for (final n in system.itemsOn(date))
-                          (lane: n.lane, done: system.isChecked(date, n.id))
-                      ],
-                      center: _DialCenter(
-                          now: _now,
-                          score: system.scoreFor(date),
-                          total: system.itemIdsOn(date).length,
-                          target: system.targetFor(date),
-                          label: system.isBuiltInPerson
-                              ? null
-                              : _nextUp(system, date)),
-                    ),
-                  ),
-                ),
-                ),
-                const SizedBox(height: 8),
+                _TodayTiles(date: date, yesterday: _yesterday),
+                const SizedBox(height: 4),
                 if (!_yesterday) ...[
                   if (system.freshStartFor(today) case final fs?
                       when !system.isDone(fs.key)) ...[
@@ -249,13 +223,38 @@ class _HomeScreenState extends State<HomeScreen> {
               if (!_yesterday && system.hasStarted) _Prompts(now: _now),
               SectionHeader('Daily ${system.itemIdsOn(date).length}',
                   action: 'Edit', onAction: () => context.push('/daily')),
+              // "Welcome back" explains a minimum day; once the day holds
+              // it would only contradict the numbers above it.
               if (system.hasStarted &&
                   (system.hardDayOn(date) != null ||
-                      system.isReentryDay(date))) ...[
+                      (system.isReentryDay(date) &&
+                          system.scoreFor(date) < system.targetFor(date)))) ...[
                 _HardDayCard(date: date),
                 const SizedBox(height: 10),
               ],
               _DailyTen(date: date),
+              if (system.hasStarted) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Pill(
+                        key: const Key('today-ask'),
+                        label: 'Ask ONO',
+                        onTap: () => context.push('/ask'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _Pill(
+                        key: const Key('today-hard-day'),
+                        label: 'Hard day',
+                        onTap: () => showHardDaySheet(context, date),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               SectionHeader(_now.hour >= 18 && !_yesterday
                   ? 'Did the three happen?'
                   : 'Three priorities'),
@@ -283,15 +282,34 @@ class _HomeScreenState extends State<HomeScreen> {
                           null => 'Plan the day',
                         }),
                       ),
-                      TextButton.icon(
-                        key: const Key('today-ask'),
-                        onPressed: () => context.push('/ask'),
-                        icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                        label: const Text('Ask ONO'),
-                      ),
                     ],
                   ),
                 ),
+              if (system.hasStarted) ...[
+                const SectionHeader('Your day'),
+                Center(
+                  child: GestureDetector(
+                    onTap: () => context.go('/program?tab=1'),
+                    child: DayDial(
+                      now: _now,
+                      size: 200,
+                      schedule: system.scheduleFor(date),
+                      ticks: [
+                        for (final n in system.itemsOn(date))
+                          (lane: n.lane, done: system.isChecked(date, n.id))
+                      ],
+                      center: _DialCenter(
+                          now: _now,
+                          score: system.scoreFor(date),
+                          total: system.itemIdsOn(date).length,
+                          target: system.targetFor(date),
+                          label: system.isBuiltInPerson
+                              ? null
+                              : _nextUp(system, date)),
+                    ),
+                  ),
+                ),
+              ],
               // Everything that isn't today's next action: one tap away.
               if (!_yesterday && system.hasStarted) ...[
                 // A new brief stays in view until it has been opened once.
@@ -467,15 +485,13 @@ class _NowCard extends StatelessWidget {
       for (var k = 0; k < 3; k++)
         if (pr[k].trim().isNotEmpty && !system.priorityDone(day, k)) k
     ].firstOrNull;
-    final set = [for (var k = 0; k < 3; k++) if (pr[k].trim().isNotEmpty) k];
-    final doneThree = set.where((k) => system.priorityDone(day, k)).length;
     final String title;
     final String why;
     VoidCallback? done;
     String? route;
     if (i != null) {
       title = pr[i].trim();
-      why = 'Today\'s three · $doneThree of ${set.length} done';
+      why = 'First of today\'s three';
       done = () {
         HapticFeedback.mediumImpact();
         system.togglePriority(day, i);
@@ -500,22 +516,27 @@ class _NowCard extends StatelessWidget {
         route = a.actions.first.$2;
       }
     }
+    final ink = AppColors.ink;
+    final line = BorderSide(color: ink.withValues(alpha: 0.5));
     return OnoCard(
       key: const ValueKey('today-now'),
-      color: AppColors.navy,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      color: AppColors.accent,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('NOW', style: AppText.eyebrow(color: AppColors.accent)),
+          Text('NOW', style: AppText.eyebrow(color: ink.withValues(alpha: 0.8))),
           const SizedBox(height: 6),
           Text(title,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: AppText.serif(size: 22)),
+              style: AppText.title(color: ink)),
           const SizedBox(height: 4),
-          Text(why, style: AppText.small()),
-          const SizedBox(height: 12),
+          Text(why,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small(color: ink.withValues(alpha: 0.85))),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -524,6 +545,9 @@ class _NowCard extends StatelessWidget {
                 FilledButton.icon(
                   key: const Key('today-now-done'),
                   onPressed: done,
+                  style: FilledButton.styleFrom(
+                      backgroundColor: ink, foregroundColor: AppColors.accent,
+                      minimumSize: const Size(0, 46)),
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: const Text('Done'),
                 ),
@@ -531,11 +555,15 @@ class _NowCard extends StatelessWidget {
                 OutlinedButton(
                   key: const Key('today-now-open'),
                   onPressed: () => context.push(route!),
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: ink, side: line, minimumSize: const Size(0, 46)),
                   child: const Text('Open it'),
                 ),
               OutlinedButton.icon(
                 key: const Key('today-now-focus'),
                 onPressed: () => context.push('/focus'),
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: ink, side: line, minimumSize: const Size(0, 46)),
                 icon: const Icon(Icons.timer_outlined, size: 18),
                 label: const Text('Focus'),
               ),
@@ -2190,11 +2218,15 @@ class _PromptsState extends State<_Prompts> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: AppText.heading()),
-                  Text(body,
+                  Text(title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.small()),
+                      style: AppText.heading()),
+                  if (body.isNotEmpty)
+                    Text(body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.small()),
                 ],
               ),
             ),
@@ -2480,94 +2512,83 @@ class _BriefCard extends StatelessWidget {
   }
 }
 
-class _DailyTen extends StatelessWidget {
+class _DailyTen extends StatefulWidget {
   final DateTime date;
   const _DailyTen({required this.date});
 
   @override
+  State<_DailyTen> createState() => _DailyTenState();
+}
+
+/// Today's list as the mock has it: what is still open, one line each;
+/// what is done folds into "N done · show all".
+class _DailyTenState extends State<_DailyTen> {
+  bool _showDone = false;
+
+  @override
   Widget build(BuildContext context) {
+    final date = widget.date;
     final system = context.watch<PersonalSystemProvider>();
-    final score = system.scoreFor(date);
-    final target = system.targetFor(date);
     final minimum = system.isMinimumDay(date);
-    final excused = system.isExcused(date);
     final automatic = system.automaticItems;
+    final items = system.itemsOn(date);
+    final open = [
+      for (final g in nonNegotiableGroups)
+        for (final n in items)
+          if (n.when == g[0] && !automatic.contains(n.id) && !system.isChecked(date, n.id)) n,
+      for (final n in items)
+        if (!nonNegotiableGroups.any((g) => g[0] == n.when) &&
+            !automatic.contains(n.id) &&
+            !system.isChecked(date, n.id))
+          n,
+    ];
+    final done = [for (final n in items) if (system.isChecked(date, n.id)) n];
+    final quiet = [
+      for (final n in items)
+        if (automatic.contains(n.id) && !system.isChecked(date, n.id)) n
+    ];
+    Widget row(NonNegotiable n, {String? sub}) => CheckRow(
+          checked: system.isChecked(date, n.id),
+          title: n.title,
+          subtitle: sub,
+          lane: n.lane,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          onChanged: (_) => system.toggleCheck(date, n.id),
+          onOpen: n.route == null ? null : () => context.push(n.route!),
+        );
     return OnoCard(
-      padding: const EdgeInsets.fromLTRB(18, 16, 10, 6),
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TickSegments(
-              total: system.itemsOn(date).length,
-              filled: system.itemsOn(date).length,
-              height: 6,
-              colors: [
-                for (final n in system.itemsOn(date))
-                  system.isChecked(date, n.id)
-                      ? AppColors.lane(n.lane)
-                      : AppColors.cardLight
-              ],
+          if (open.isEmpty && quiet.isEmpty && done.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text('All done.', style: AppText.heading(color: AppColors.accent)),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-              excused
-                  ? '$score of ${system.itemIdsOn(date).length} · nothing is expected today'
-                  : score >= target
-                      ? '$score of ${system.itemIdsOn(date).length} — today counts'
-                      : '$score of ${system.itemIdsOn(date).length} done${minimum ? ' · a minimum day: $target counts' : ''}',
-              style: AppText.small()),
-          for (final g in nonNegotiableGroups)
-            if (system.itemsOn(date)
-                .any((n) => n.when == g[0] && !automatic.contains(n.id))) ...[
-              const SizedBox(height: 14),
-              Text(g[1].toUpperCase(), style: AppText.eyebrow()),
-              for (final n in system.itemsOn(date)
-                  .where((n) => n.when == g[0] && !automatic.contains(n.id)))
-                CheckRow(
-                  checked: system.isChecked(date, n.id),
-                  title: n.title,
-                  subtitle: system.isChecked(date, n.id)
-                      ? null
-                      : minimum && system.minimumFor(n.id).isNotEmpty
-                          ? 'Minimum: ${system.minimumFor(n.id)}'
-                          : system.cueFor(n.id),
-                  lane: n.lane,
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  onChanged: (_) => system.toggleCheck(date, n.id),
-                  onOpen: n.route == null ? null : () => context.push(n.route!),
-                ),
-            ],
-          if (automatic.isNotEmpty) ...[
-            const SizedBox(height: 14),
+          for (final (i, n) in open.indexed)
+            row(n,
+                // One line of help, on the next one only: its smallest
+                // version on a minimum day, else its if-then plan.
+                sub: i > 0
+                    ? null
+                    : minimum && system.minimumFor(n.id).isNotEmpty
+                        ? 'Minimum: ${system.minimumFor(n.id)}'
+                        : system.cueFor(n.id)),
+          if (quiet.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text('AUTOMATIC · NO REMINDERS',
                 style: AppText.eyebrow(color: AppColors.body)),
-            for (final n
-                in system.itemsOn(date).where((n) => automatic.contains(n.id)))
-              CheckRow(
-                checked: system.isChecked(date, n.id),
-                title: n.title,
-                lane: n.lane,
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                onChanged: (_) => system.toggleCheck(date, n.id),
-              ),
+            for (final n in quiet) row(n),
           ],
-          // Not on the first days: there's nothing to be hard yet.
-          if (system.hasStarted &&
-              system.hardDayOn(date) == null &&
-              (system.programDay >= 3 || timeNow().hour >= 17))
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => showHardDaySheet(context, date),
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                // Before 04:00 the open day is still "today".
-                child: Text(dayOnly(date) == system.logicalToday
-                    ? 'Hard day? Choose how today counts'
-                    : 'Was it a hard day? Choose how it counts'),
-              ),
+          if (_showDone) for (final n in done) row(n),
+          if (done.isNotEmpty)
+            TextButton(
+              key: const Key('daily-show-done'),
+              onPressed: () => setState(() => _showDone = !_showDone),
+              style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero, minimumSize: const Size(0, 44)),
+              child: Text(_showDone ? 'Hide done' : '${done.length} done · show all'),
             ),
         ],
       ),
@@ -2763,11 +2784,7 @@ class _PrioritiesState extends State<_Priorities> {
                     textInputAction: TextInputAction.next,
                     onChanged: (v) => system.setPriority(widget.date, i, v),
                     decoration: InputDecoration(
-                      hintText: const [
-                        'The outcome that matters most',
-                        'Second outcome',
-                        'Third outcome'
-                      ][i],
+                      hintText: i == 0 ? 'Add the one that matters most' : 'Add another (optional)',
                       filled: false,
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -3027,7 +3044,7 @@ class _BodyCard extends StatelessWidget {
                     unit: 'kg'),
               ),
               Expanded(
-                child: StatTile('$sessions', 'gym this week', unit: '/3'),
+                child: StatTile('$sessions', 'gym this week', unit: '/${system.gymDays.isEmpty ? 3 : system.gymDays.length}'),
               ),
             ],
           ),
@@ -3193,4 +3210,95 @@ class _CoachNoteState extends State<_CoachNote> {
       ),
     );
   }
+}
+
+/// The mock's two numbers under Now: the daily list as a ring, and
+/// today's three. One number and two words each.
+class _TodayTiles extends StatelessWidget {
+  final DateTime date;
+  final bool yesterday;
+  const _TodayTiles({required this.date, required this.yesterday});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final score = system.scoreFor(date);
+    final total = system.itemIdsOn(date).length;
+    final pr = system.prioritiesFor(date);
+    final set = [for (var k = 0; k < 3; k++) if (pr[k].trim().isNotEmpty) k];
+    final three = set.where((k) => system.priorityDone(date, k)).length;
+    Widget tile(Widget lead, String number, String label, {VoidCallback? onTap}) => Expanded(
+          child: OnoCard(
+            padding: const EdgeInsets.all(14),
+            onTap: onTap,
+            child: Row(
+              children: [
+                lead,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(number, style: AppText.number(size: 20))),
+                      Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.small()),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    return Semantics(
+      label: '$score of $total daily items done${yesterday ? ' yesterday' : ' today'}',
+      child: Row(
+        key: const Key('today-tiles'),
+        children: [
+          tile(
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: ScoreRing(
+                  progress: total == 0 ? 0 : (score / total).clamp(0, 1).toDouble(),
+                  size: 40,
+                  stroke: 5),
+            ),
+            '$score/$total',
+            'daily list',
+          ),
+          const SizedBox(width: 12),
+          tile(const SizedBox.shrink(), '$three/${set.isEmpty ? 3 : set.length}', 'today\'s three'),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _Pill({super.key, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.cardLight,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            height: 46,
+            child: Center(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small(color: AppColors.white)
+                      .copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      );
 }

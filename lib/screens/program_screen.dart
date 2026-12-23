@@ -1044,91 +1044,101 @@ class _MonthCards extends StatefulWidget {
 }
 
 class _MonthCardsState extends State<_MonthCards> {
-  static const _width = 150.0;
-  late final _scroll = ScrollController(
-      initialScrollOffset: ((widget.month - 1) * (_width + 10)).toDouble());
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
+  bool _all = false;
 
   @override
   Widget build(BuildContext context) {
     final system = context.watch<PersonalSystemProvider>();
     final month = widget.month;
     final last = (month + 1).clamp(1, system.programMonths);
-    // Grows with the person's text size, so two-line names still fit.
-    return SizedBox(
-      height: 24 + MediaQuery.textScalerOf(context).scale(1) * 104,
-      child: ListView.separated(
-        key: const Key('program-months'),
-        controller: _scroll,
-        scrollDirection: Axis.horizontal,
-        itemCount: last,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final m = i + 1;
-          final area = system.focusArea(m);
-          final held = system.monthHeld(m);
-          final String line;
-          if (m < month) {
-            line = 'Held ${held.held}/${held.counted}';
-          } else if (m == month) {
-            line = 'Day ${system.dayOfMonth}'
-                '${area == null ? '' : ' · ${system.repsIn(area.id, m).length} reps'}';
-          } else {
-            line = 'Pick in ${30 - system.dayOfMonth + 1} days';
-          }
-          final current = m == month;
-          return SizedBox(
-            width: _width,
-            child: Material(
-              color: current ? AppColors.navy : AppColors.card,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                key: Key('program-month-$m'),
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => widget.builtIn
-                    ? context.push('/month/$m')
-                    : m >= month
-                        ? context.push(m > month ? '/growth?next=1' : '/growth')
-                        : null,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('MONTH $m',
-                          style: AppText.eyebrow(
-                              color: current ? AppColors.accent : AppColors.grey)),
-                      const SizedBox(height: 4),
-                      Text(
-                          area?.name ??
-                              (widget.builtIn && (monthThemes[m] ?? '').isNotEmpty
-                                  ? monthThemes[m]!
-                                  : m < month
-                                      ? 'No area chosen'
-                                      : m == month
-                                          ? 'Choose an area'
-                                          : 'Next month'),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(color: AppColors.white)),
-                      const Spacer(),
-                      Text(line,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.small()),
-                    ],
+    // Program B: last month, this one and the next, stacked; earlier
+    // months one tap away.
+    final from = _all ? 1 : (month - 1).clamp(1, last);
+    Widget card(int m) {
+      final area = system.focusArea(m);
+      final held = system.monthHeld(m);
+      final (start, end) = focusRatings(system, m);
+      final reps = area == null ? 0 : system.repsIn(area.id, m).length;
+      final String line;
+      if (m < month) {
+        line = [
+          'Held ${held.held}/${held.counted}',
+          if (start != null) '$start → ${end ?? '?'}',
+        ].join(' · ');
+      } else if (m == month) {
+        line = 'Day ${system.dayOfMonth}${area == null ? '' : ' · $reps rep${reps == 1 ? '' : 's'}'}';
+      } else {
+        line = 'Pick in ${30 - system.dayOfMonth + 1} days';
+      }
+      final current = m == month;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: current ? AppColors.navy : AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: Key('program-month-$m'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => widget.builtIn
+                ? context.push('/month/$m')
+                : m >= month
+                    ? context.push(m > month ? '/growth?next=1' : '/growth')
+                    : context.push('/proof?month=$m'),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('MONTH $m',
+                            style: AppText.eyebrow(
+                                color: current ? AppColors.accent : AppColors.grey)),
+                        const SizedBox(height: 4),
+                        Text(
+                            area?.name ??
+                                (widget.builtIn && (monthThemes[m] ?? '').isNotEmpty
+                                    ? monthThemes[m]!
+                                    : m < month
+                                    ? 'No area chosen'
+                                    : m == month
+                                        ? 'Choose an area'
+                                        : 'Next month'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.heading()),
+                        const SizedBox(height: 2),
+                        Text(line,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.small()),
+                      ],
+                    ),
                   ),
-                ),
+                  Icon(Icons.chevron_right_rounded, color: AppColors.grey),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      key: const Key('program-months'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (from > 1)
+          TextButton(
+            key: const Key('program-months-all'),
+            onPressed: () => setState(() => _all = true),
+            child: Text('Months 1–${from - 1}'),
+          ),
+        for (var m = from; m <= last; m++) card(m),
+      ],
     );
   }
+
+  static (int?, int?) focusRatings(PersonalSystemProvider s, int m) => s.focusRatings(m);
 }

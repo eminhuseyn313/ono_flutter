@@ -771,7 +771,7 @@ void main() {
       errors.clear();
       try {
         await _go(tester, '/home');
-        final link = find.text('Hard day? Choose how today counts');
+        final link = find.byKey(const Key('today-hard-day'));
         for (var i = 0; i < 30 && link.evaluate().isEmpty; i++) {
           await tester.drag(find.byType(ListView).first, const Offset(0, -300));
           await tester.pump(const Duration(milliseconds: 100));
@@ -854,7 +854,7 @@ void main() {
 
       // Me: the seeded caffeine cut-offs show as a pattern.
       await _go(tester, '/profile');
-      final me = find.textContaining('No caffeine after 1pm →');
+      final me = find.text('No caffeine after 1pm');
       for (var i = 0; i < 30 && me.evaluate().isEmpty; i++) {
         await tester.drag(find.byType(ListView).last, const Offset(0, -300));
         await tester.pump(const Duration(milliseconds: 100));

@@ -403,82 +403,6 @@ class _LogScreenState extends State<LogScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        OnoCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              // Career tools show for anyone once they've used them.
-              if (system.isBuiltInPerson ||
-                  system.logsOf('one_on_one').isNotEmpty ||
-                  system.logsOf('decision').isNotEmpty) ...[
-                LinkRow(
-                  icon: Icons.work_outline_rounded,
-                  color: AppColors.accent,
-                  title: system.isBuiltInPerson ? 'Career cockpit' : '1:1s and decisions',
-                  subtitle: system.isBuiltInPerson
-                      ? '1:1s · decisions · readiness'
-                      : 'follow-ups · decisions to review',
-                  trailing:
-                      '${system.openFollowUps.length + system.dueDecisionReviews(timeNow()).length}',
-                  onTap: () => context.push('/cockpit'),
-                ),
-                const Divider(indent: 66),
-              ],
-              LinkRow(
-                icon: Icons.style_rounded,
-                color: AppColors.mind,
-                title: 'Review deck',
-                subtitle: 'Your lessons, a few minutes a day',
-                trailing: '${system.dueCards(timeNow()).length}',
-                onTap: () => context.push('/review'),
-              ),
-              if (system.isBuiltInPerson || system.evidenceCount > 0) ...[
-                const Divider(indent: 66),
-                LinkRow(
-                  icon: Icons.inventory_2_outlined,
-                  color: AppColors.steel,
-                  title: 'Evidence Archive',
-                  trailing: '${system.evidenceCount}',
-                  onTap: () => context.push('/evidence'),
-                ),
-              ],
-              const Divider(indent: 66),
-              LinkRow(
-                icon: Icons.assignment_outlined,
-                color: AppColors.accent,
-                title: 'Sunday reports & briefs',
-                trailing: '${system.briefs.length}',
-                onTap: () => context.push('/weekly-coaching'),
-              ),
-              if (system.isBuiltInPerson) ...[
-                const Divider(indent: 66),
-                LinkRow(
-                  icon: Icons.campaign_outlined,
-                  color: AppColors.skill,
-                  title: 'LinkedIn posts',
-                  trailing: '${system.countOf('linkedin')}',
-                  onTap: () => context.push('/tool/linkedin'),
-                ),
-                const Divider(indent: 66),
-                LinkRow(
-                  icon: Icons.description_outlined,
-                  color: AppColors.skill,
-                  title: 'Artifacts',
-                  trailing: '${system.countOf('artifact')}',
-                  onTap: () => context.push('/tool/artifact'),
-                ),
-                const Divider(indent: 66),
-                LinkRow(
-                  icon: Icons.school_outlined,
-                  color: AppColors.mind,
-                  title: 'Anki',
-                  onTap: () => context.push('/tool/anki'),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 22),
         SizedBox(
           height: 40,
           child: ListView(
@@ -569,6 +493,82 @@ class _LogScreenState extends State<LogScreen> {
               child: Text('Show $hidden earlier'),
             ),
           ),
+        const SectionHeader('Records'),
+        OnoCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              // Career tools show for anyone once they've used them.
+              if (system.isBuiltInPerson ||
+                  system.logsOf('one_on_one').isNotEmpty ||
+                  system.logsOf('decision').isNotEmpty) ...[
+                LinkRow(
+                  icon: Icons.work_outline_rounded,
+                  color: AppColors.accent,
+                  title: system.isBuiltInPerson ? 'Career cockpit' : '1:1s and decisions',
+                  subtitle: system.isBuiltInPerson
+                      ? '1:1s · decisions · readiness'
+                      : 'follow-ups · decisions to review',
+                  trailing:
+                      '${system.openFollowUps.length + system.dueDecisionReviews(timeNow()).length}',
+                  onTap: () => context.push('/cockpit'),
+                ),
+                const Divider(indent: 66),
+              ],
+              LinkRow(
+                icon: Icons.style_rounded,
+                color: AppColors.mind,
+                title: 'Review deck',
+                subtitle: 'Your lessons, a few minutes a day',
+                trailing: '${system.dueCards(timeNow()).length}',
+                onTap: () => context.push('/review'),
+              ),
+              if (system.isBuiltInPerson || system.evidenceCount > 0) ...[
+                const Divider(indent: 66),
+                LinkRow(
+                  icon: Icons.inventory_2_outlined,
+                  color: AppColors.steel,
+                  title: 'Evidence Archive',
+                  trailing: '${system.evidenceCount}',
+                  onTap: () => context.push('/evidence'),
+                ),
+              ],
+              const Divider(indent: 66),
+              LinkRow(
+                icon: Icons.assignment_outlined,
+                color: AppColors.accent,
+                title: 'Sunday reports & briefs',
+                trailing: '${system.briefs.length}',
+                onTap: () => context.push('/weekly-coaching'),
+              ),
+              if (system.isBuiltInPerson) ...[
+                const Divider(indent: 66),
+                LinkRow(
+                  icon: Icons.campaign_outlined,
+                  color: AppColors.skill,
+                  title: 'LinkedIn posts',
+                  trailing: '${system.countOf('linkedin')}',
+                  onTap: () => context.push('/tool/linkedin'),
+                ),
+                const Divider(indent: 66),
+                LinkRow(
+                  icon: Icons.description_outlined,
+                  color: AppColors.skill,
+                  title: 'Artifacts',
+                  trailing: '${system.countOf('artifact')}',
+                  onTap: () => context.push('/tool/artifact'),
+                ),
+                const Divider(indent: 66),
+                LinkRow(
+                  icon: Icons.school_outlined,
+                  color: AppColors.mind,
+                  title: 'Anki',
+                  onTap: () => context.push('/tool/anki'),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -693,7 +693,10 @@ class _EntryRow extends StatelessWidget {
       case 'pennebaker':
         return 'Session ${e.number('session') ?? ''} · 15 min';
       case 'ritual':
-        return '5 steps · ${((e.number('seconds') ?? 0) / 60).toStringAsFixed(0)} min';
+        final steps = e.number('steps')?.toInt() ?? 5;
+        final min = ((e.number('seconds') ?? 0) / 60).round();
+        // Older entries timed the screen, not the steps: no minutes then.
+        return min > 0 && min <= 60 ? '$steps steps · $min min' : '$steps steps';
       case 'month_review':
         return 'Month ${e.number('month')}: ${e.text}';
       case 'sleep':
@@ -845,24 +848,25 @@ class _EntryRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(m.$1, size: 18, color: AppColors.lane(m.$2)),
+          // Log A: a lane dot, what happened, then its kind and time.
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Icon(m.$1, size: 16, color: AppColors.lane(m.$2)),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(m.$3,
-                    style: AppText.small(color: AppColors.white)
-                        .copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(_summary,
-                    maxLines: 3,
+                Text(_summary.trim().isEmpty ? m.$3 : _summary,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.small(color: AppColors.greyLight)),
+                    style: AppText.body(color: AppColors.white)),
+                const SizedBox(height: 2),
+                Text('${m.$3} · $time', style: AppText.small()),
               ],
             ),
           ),
-          Text(time, style: AppText.small().copyWith(fontSize: 11)),
         ],
       ),
     );

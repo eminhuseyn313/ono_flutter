@@ -3647,7 +3647,7 @@ void main() {
         p.setCheck(d, nonNegotiables.first.id, true);
       }
     }
-    expect(p.latelyLine, startsWith('Lately: held 7 of 30'));
+    expect(p.latelyLine, startsWith('Lately: held 7 of 10'));
     expect(p.latelyLine, contains('slips most:'),
         reason: 'over 30 days nothing is steady yet');
   });

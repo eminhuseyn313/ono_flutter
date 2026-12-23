@@ -119,7 +119,7 @@ class AppleHealthService implements HealthService {
         if (p.value is WorkoutHealthValue && !p.dateFrom.isBefore(d))
           HealthWorkout(
             id: p.uuid,
-            start: p.dateFrom,
+            start: p.dateFrom.toLocal(),
             minutes: p.dateTo.difference(p.dateFrom).inMinutes,
             kind: workoutKind((p.value as WorkoutHealthValue).workoutActivityType.name),
             vigorous: workoutVigorous((p.value as WorkoutHealthValue).workoutActivityType.name),

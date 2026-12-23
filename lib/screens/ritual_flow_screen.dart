@@ -88,8 +88,14 @@ class _RitualFlowScreenState extends State<RitualFlowScreen> {
     final now = timeNow();
     system.setCheck(now, 'manifesto', true);
     system.logProtocolUse('sigh', text: 'Morning ritual');
-    system.addLog('ritual',
-        data: {'seconds': now.difference(_started).inSeconds});
+    // Time spent on the steps, not the time the screen sat open: a ritual
+    // left open in the background isn't a six-hour ritual.
+    final planned = _steps.fold<int>(0, (a, s) => a + s.durationSeconds);
+    final spent = now.difference(_started).inSeconds;
+    system.addLog('ritual', data: {
+      'seconds': spent > planned * 2 ? planned : spent,
+      'steps': _steps.length,
+    });
     HapticFeedback.heavyImpact();
     setState(() => _finished = true);
   }
@@ -176,11 +182,7 @@ class _RitualFlowScreenState extends State<RitualFlowScreen> {
                       style: AppText.body(color: AppColors.white),
                       decoration: InputDecoration(
                         prefixText: '${i + 1}   ',
-                        hintText: const [
-                          'The outcome that matters most',
-                          'Second outcome',
-                          'Third outcome'
-                        ][i],
+                        hintText: i == 0 ? 'Add the one that matters most' : 'Add another (optional)',
                       ),
                     ),
                   )
