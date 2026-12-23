@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/personal_system.dart';
+import '../providers/auth_provider.dart';
 import '../providers/personal_system_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ono_ui.dart';
@@ -35,21 +36,21 @@ class PrivacyScreen extends StatelessWidget {
         ),
       );
 
-  Future<void> _erase(BuildContext context, PersonalSystemProvider system) async {
+  /// Asks for DELETE typed out before anything is deleted for good.
+  Future<bool> _confirmDelete(BuildContext context,
+      {required String title, required String body, required String keep}) async {
     final typed = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           backgroundColor: AppColors.card,
-          title: const Text('Delete everything?'),
+          title: Text(title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                  'Every check, log, note, letter, goal and brief is deleted${system.syncsToCloud ? ' from this phone and from the cloud' : ' from this phone'}. This cannot be undone. Export a backup first if you might want it.',
-                  style: AppText.small()),
+              Text(body, style: AppText.small()),
               const SizedBox(height: 12),
               TextField(
                 controller: typed,
@@ -62,7 +63,7 @@ class PrivacyScreen extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Keep my data')),
+                child: Text(keep)),
             TextButton(
                 onPressed: typed.text.trim() == 'DELETE'
                     ? () => Navigator.of(ctx).pop(true)
@@ -73,9 +74,18 @@ class PrivacyScreen extends StatelessWidget {
         ),
       ),
     );
-    // The dialog's field is still animating out: dispose after this frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => typed.dispose());
-    if (ok != true || !context.mounted) return;
+    // The dialog's field still animates out after this returns: leave the
+    // controller to be collected rather than dispose it under the dialog.
+    return ok == true;
+  }
+
+  Future<void> _erase(BuildContext context, PersonalSystemProvider system) async {
+    final ok = await _confirmDelete(context,
+        title: 'Delete everything?',
+        body:
+            'Every check, log, note, letter, goal and brief is deleted${system.syncsToCloud ? ' from this phone and from the cloud' : ' from this phone'}. This cannot be undone. Export a backup first if you might want it.',
+        keep: 'Keep my data');
+    if (!ok || !context.mounted) return;
     try {
       await system.eraseEverything();
       if (context.mounted) {
@@ -87,6 +97,35 @@ class PrivacyScreen extends StatelessWidget {
         toast(context, 'Could not reach the cloud, so nothing was deleted. Try again online.');
       }
     }
+  }
+
+  /// The App Store asks that an account made here can be deleted here:
+  /// the data first (this phone and the cloud), then the sign-in itself.
+  Future<void> _deleteAccount(
+      BuildContext context, PersonalSystemProvider system, AuthProvider auth) async {
+    final ok = await _confirmDelete(context,
+        title: 'Delete your account?',
+        body:
+            'Your account and everything in it are deleted${system.syncsToCloud ? ', on this phone and in the cloud' : ''}. You can make a new account later, but nothing comes back. Export a backup first if you might want it.',
+        keep: 'Keep my account');
+    if (!ok || !context.mounted) return;
+    try {
+      await system.eraseEverything();
+    } catch (_) {
+      if (context.mounted) {
+        toast(context, 'Could not reach the cloud, so nothing was deleted. Try again online.');
+      }
+      return;
+    }
+    final error = await auth.deleteAccount();
+    if (!context.mounted) return;
+    if (error != null) {
+      toast(context, 'Your data is deleted, but the account is not: $error');
+      return;
+    }
+    // OnoApp hears the sign-out and closes this person's data (signedOut).
+    toast(context, 'Your account is deleted.');
+    context.go('/welcome');
   }
 
   @override
@@ -192,6 +231,17 @@ class PrivacyScreen extends StatelessWidget {
                     : 'From this phone, for good',
                 onTap: () => _erase(context, system),
               ),
+              if (context.watch<AuthProvider>().isAuthenticated) ...[
+                const Divider(indent: 66),
+                LinkRow(
+                  key: const Key('delete-account'),
+                  icon: Icons.person_remove_outlined,
+                  color: AppColors.danger,
+                  title: 'Delete my account',
+                  subtitle: 'The account and everything in it, for good',
+                  onTap: () => _deleteAccount(context, system, context.read<AuthProvider>()),
+                ),
+              ],
             ],
           ),
         ),

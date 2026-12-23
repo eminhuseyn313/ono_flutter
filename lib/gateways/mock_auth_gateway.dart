@@ -90,6 +90,13 @@ class MockAuthGateway implements AuthGateway {
   @override
   Future<String?> updatePassword(String password) async => null;
 
+  /// Offline there is no account to delete beyond this device's sign-in.
+  @override
+  Future<String?> deleteAccount() async {
+    await signOut();
+    return null;
+  }
+
   @override
   Future<void> resetPassword(String email) async {
     // No-op in mock mode

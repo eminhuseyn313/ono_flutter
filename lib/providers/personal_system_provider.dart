@@ -3445,7 +3445,9 @@ class PersonalSystemProvider extends ChangeNotifier {
   /// The built-in person's reminders follow their schedule; anyone else
   /// gets the general set, timed to their own day once they've shaped it.
   List<ReminderDef> get activeReminderDefs {
-    if (isBuiltInPerson) return reminderDefs;
+    // A full plan's own reminders; a plan that lists none still gets the
+    // general ones (check-in, items, shutdown), never silence.
+    if (isBuiltInPerson && reminderDefs.isNotEmpty) return reminderDefs;
     final d = dayShape;
     if (d == null) return generalReminderDefs;
     ReminderDef at(ReminderDef r, int minute) => ReminderDef(

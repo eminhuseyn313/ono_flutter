@@ -208,6 +208,25 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<String?> deleteAccount() async {
+    try {
+      // supabase/functions/delete-account: deletes the caller's own user;
+      // the personal_system row goes with it (on delete cascade).
+      final res = await Supabase.instance.client.functions.invoke('delete-account');
+      if (res.status != 200) {
+        final data = res.data;
+        return data is Map && data['error'] is String
+            ? data['error'] as String
+            : 'The account could not be deleted. Try again in a minute.';
+      }
+      await _auth.signOut();
+      return null;
+    } catch (e) {
+      return friendlyAuthError(e);
+    }
+  }
+
+  @override
   Future<String?> updatePassword(String password) async {
     try {
       await _auth.updateUser(UserAttributes(password: password));

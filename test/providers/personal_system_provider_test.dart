@@ -4690,6 +4690,10 @@ void main() {
     expect(p.plansArtifacts, isFalse);
     expect(p.plansTraining, isFalse);
     expect(p.tracksReadiness, isFalse);
+    // It lists no reminders of its own: the general ones stand in.
+    if (reminderDefs.isEmpty) {
+      expect(p.activeReminderDefs.map((r) => r.id), contains('g_shutdown'));
+    }
     p.resetProfile();
   });
 

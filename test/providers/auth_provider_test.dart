@@ -82,6 +82,9 @@ class FakeAuthGateway implements AuthGateway {
   Future<String?> updatePassword(String password) async => null;
 
   @override
+  Future<String?> deleteAccount() async => null;
+
+  @override
   Future<void> resetPassword(String email) async {}
 
   @override

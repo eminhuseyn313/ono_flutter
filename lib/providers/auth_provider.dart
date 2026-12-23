@@ -97,6 +97,20 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes the account for good, then counts as signed out. Returns an
+  /// error message, or null when it worked.
+  Future<String?> deleteAccount() async {
+    final error = await _gateway.deleteAccount();
+    if (error == null) {
+      _user = null;
+      _status = AuthStatus.unauthenticated;
+      _passwordRecovery = false;
+      _errorMessage = null;
+      notifyListeners();
+    }
+    return error;
+  }
+
   Future<void> signOut() async {
     try {
       await _gateway.signOut();

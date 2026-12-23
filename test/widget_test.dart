@@ -50,6 +50,9 @@ FakeCalendarService _calendar() {
   final now = timeNow();
   final d = DateTime(now.year, now.month, now.day);
   final soon = now.add(const Duration(minutes: 5));
+  // A 1:1 with the plan's first key person (the example plan's Jordan), so
+  // any plan with key people gets a key meeting.
+  final key = keyPeople.isEmpty || keyPeople.contains('Jordan') ? 'Jordan' : keyPeople.first;
   return FakeCalendarService(meetings: [
     Meeting(
         id: 'noon',
@@ -59,10 +62,10 @@ FakeCalendarService _calendar() {
         attendees: const ['Leyla', 'Tural', 'Nigar']),
     Meeting(
         id: 'ali',
-        title: '1:1 Jordan — pricing proposal for agent permissions and KYC v2 roadmap',
+        title: '1:1 $key — pricing proposal for agent permissions and KYC v2 roadmap',
         start: soon,
         end: soon.add(const Duration(minutes: 45)),
-        attendees: const ['Jordan Mammadov', 'Alex Morgan']),
+        attendees: [key == 'Jordan' ? 'Jordan Mammadov' : key, 'Alex Morgan']),
   ]);
 }
 
@@ -518,22 +521,25 @@ void main() {
       // Gym: ticking a set starts the rest timer above Finish session.
       // A throw here would skip _restoreErrors and wedge the runner.
       errors.clear();
-      try {
-        await _go(tester, '/gym/push');
-        final setDone = find.byWidgetPredicate((w) =>
-            w is IconButton &&
-            w.key is ValueKey<String> &&
-            (w.key as ValueKey<String>).value.startsWith('set-'));
-        await tester.ensureVisible(setDone.first);
-        await tester.tap(setDone.first);
-        await _pumpFor(tester, const Duration(seconds: 1));
-        if (find.byKey(const Key('rest-timer')).evaluate().isEmpty) {
-          errors.add('rest timer did not start');
+      // Only a plan with training days has a gym session.
+      if (gymPlan.isNotEmpty) {
+        try {
+          await _go(tester, '/gym/push');
+          final setDone = find.byWidgetPredicate((w) =>
+              w is IconButton &&
+              w.key is ValueKey<String> &&
+              (w.key as ValueKey<String>).value.startsWith('set-'));
+          await tester.ensureVisible(setDone.first);
+          await tester.tap(setDone.first);
+          await _pumpFor(tester, const Duration(seconds: 1));
+          if (find.byKey(const Key('rest-timer')).evaluate().isEmpty) {
+            errors.add('rest timer did not start');
+          }
+          await tester.tap(find.text('Skip'));
+          await _pumpFor(tester, const Duration(milliseconds: 300));
+        } catch (e) {
+          errors.add('$e');
         }
-        await tester.tap(find.text('Skip'));
-        await _pumpFor(tester, const Duration(milliseconds: 300));
-      } catch (e) {
-        errors.add('$e');
       }
       if (errors.isNotEmpty) failures['/gym/push rest'] = errors.toSet();
 
@@ -551,7 +557,10 @@ void main() {
           await tester.drag(find.byType(ListView).first, const Offset(0, -300));
           await tester.pump(const Duration(milliseconds: 100));
         }
-        if (find.text('6 Qs').evaluate().isEmpty) errors.add('no meetings card');
+        // Key meetings need key people in the profile (a plan has them).
+        if (keyPeople.isNotEmpty && find.text('6 Qs').evaluate().isEmpty) {
+          errors.add('no meetings card');
+        }
         // The rest of the plan scrolls into view without layout errors.
         for (var i = 0; i < 15; i++) {
           await tester.drag(find.byType(ListView).first, const Offset(0, -400));
@@ -565,9 +574,16 @@ void main() {
       // Growth plan with an area, a rep and feedback: the plan view renders.
       errors.clear();
       try {
-        system.setFocus('communication', startRating: 2);
+        // The plan's communication area, else its first, else (no plan) a
+        // general template.
+        final areaId = system.allGrowthAreas.any((a) => a.id == 'communication')
+            ? 'communication'
+            : system.allGrowthAreas.isNotEmpty
+                ? system.allGrowthAreas.first.id
+                : areaTemplates.first.id;
+        system.focusOn(areaId, startRating: 2);
         final area = system.focusArea()!;
-        system.logRep(area, area.drills.first,
+        system.logRep(area, system.drillsOf(area).first,
             did: 'Rewrote the KYC v2 status note for Jordan as BLUF',
             noticed: 'He replied in four minutes instead of the next day',
             lesson: 'Decision first means he can answer from his phone',
@@ -695,6 +711,8 @@ void main() {
           // (Their daily items are the built-in ones here, so item titles
           // may appear; the built-in cards and strips must not.)
           for (final t in ['Shoulder pain', 'Desk at 07:45', 'Face pulls', 'Lunch read', 'LinkedIn posts', 'Gym sessions', 'Scan · 07:45', 'Coinly', 'Day 16', 'on the artifact', 'move the artifact', 'Merchant ID', 'Kaspi', '21:30', 'bed by 22:30', 'readiness', 'sleep, shoulders', 'navy merino', 'this month\'s book', currentBook(system.programMonth).title]) {
+            // With no plan there is no book: an empty title matches anything.
+            if (t.isEmpty) continue;
             if (find.textContaining(t).evaluate().isNotEmpty) {
               errors.add('$r shows "$t"');
             }
@@ -717,6 +735,14 @@ void main() {
         system.addLog('wheel', data: {
           'wheel': {for (final a in lifeAreas) a.id: a.id == 'money' ? 3 : 7}
         });
+        // The builder needs a name and a target role; with no plan there
+        // are none yet.
+        if (activeProfile.name.trim().isEmpty || activeProfile.targetRole.trim().isEmpty) {
+          system.saveProfile(activeProfile.copyWith(
+              name: activeProfile.name.trim().isEmpty ? 'Sam Rivera' : null,
+              firstName: activeProfile.name.trim().isEmpty ? 'Sam' : null,
+              targetRole: 'Team lead'));
+        }
         await _go(tester, '/start');
         Future<void> next() async {
           await tester.tap(find.text('Next'));
@@ -833,7 +859,10 @@ void main() {
         await tester.drag(find.byType(ListView).last, const Offset(0, -300));
         await tester.pump(const Duration(milliseconds: 100));
       }
-      if (me.evaluate().isEmpty) failures['/profile'] = {'no pattern shown'};
+      // Only when the caffeine cut-off is one of the plan's daily items.
+      if (me.evaluate().isEmpty && system.dailyItems.any((n) => n.id == 'caffeine')) {
+        failures['/profile'] = {'no pattern shown'};
+      }
 
       _restoreErrors();
       expect(failures, isEmpty,

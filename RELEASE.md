@@ -56,11 +56,11 @@ In App Store Connect you also need:
 - **App Privacy**: in offline mode ONO collects nothing ("Data Not Collected"). If you switch to the Supabase build, declare the account email and the health/fitness data you sync.
 - **Age rating** questionnaire, category (Health & Fitness or Productivity), and pricing.
 
-Before you submit to the public store, decide one thing. Today the app is written for one person: your name, employer, manager, gym plan and medical notes are built in. Apple reviews public apps for a general audience. Expect App Review to question an app that only makes sense for one named person, and everything in it would be visible to anyone who downloads it.
+- **Account deletion** (Apple guideline 5.1.1(v)): Me → Settings → Your data & privacy → **Delete my account**. It needs the `delete-account` function deployed once: `supabase functions deploy delete-account` (it uses only keys Supabase sets itself). Until then the button says the account could not be deleted, after deleting the data.
+- **Demo account for App Review**: sign up in the app with an address you control (for example a `+review` alias of your email) and a password used nowhere else, build a short plan, then put both in App Store Connect → ONO → App Review Information → Sign-in required.
+- **Sign in with Apple**: Supabase → Authentication → Sign In / Providers → Apple → on, Client IDs `com.eminhuseynzade.ono`. Native sign-in on the iPhone and Mac needs only that (no secret key) — the key and Services ID are for the web only.
 
-So:
-- **Personal use:** stay on TestFlight. It needs no review and is private.
-- **Public app:** the content needs a generic version first. Onboarding would collect each user's own profile and fill `emin_system.dart`'s structure from it.
+The app ships with no one's plan (Emin's decision, 14 Nov 2026): a newcomer builds their own at `/start`, and Emin loads his own plan from his account. So a public release needs no content changes, only the steps above.
 
 ## Apple Health, widget, Lock Screen timer, Sign in with Apple
 These need a paid team (a free Apple ID can't sign them). **ONO on iPhone** and **ONO to TestFlight** ask once: "Paid Apple Developer Program? [Y/n]". Yes switches on:

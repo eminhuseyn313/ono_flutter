@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../data/daily_library.dart';
 import '../data/emin_system.dart';
+import '../data/general_program.dart';
 import '../data/growth_templates.dart';
 import '../data/life_wheel.dart';
 import '../providers/personal_system_provider.dart';
@@ -201,7 +202,7 @@ class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
       await system.commission(
         start: timeNow(),
         gymDays: system.gymDays,
-        reminders: {for (final r in reminderDefs) r.id: false},
+        reminders: {for (final r in [...reminderDefs, ...generalReminderDefs]) r.id: false},
       );
       // Notifications are asked for on Today, with what they'd be for —
       // not as a surprise system dialog here.

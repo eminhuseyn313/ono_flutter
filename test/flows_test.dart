@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent;
 
 import 'package:ono/data/emin_system.dart';
+import 'package:ono/data/growth_templates.dart';
 import 'package:ono/main.dart';
 import 'package:ono/gateways/mock_auth_gateway.dart';
 import 'package:ono/gateways/mock_personal_system_gateway.dart';
@@ -57,6 +58,18 @@ Future<PersonalSystemProvider> _start(WidgetTester tester,
     gymDays: const [1, 3, 5],
     reminders: const {},
   );
+  // With no plan (ONO_NO_PLAN=1) a newcomer has no daily items yet; give
+  // them three, as the plan builder would, so day-based flows have a list.
+  if (system.dailyItems.isEmpty) {
+    system.addDailyItem('Walk after lunch', lane: 'body', when: 'midday');
+    system.addDailyItem('Read ten pages', lane: 'mind', when: 'evening');
+    system.addDailyItem('Write tomorrow\'s three', lane: 'skill', when: 'evening');
+    // As if they were built with the program ten days ago: no earlier,
+    // empty list on record for the past days.
+    for (final l in system.logsOf('daily_list').toList()) {
+      system.removeLog(l.id);
+    }
+  }
   return system;
 }
 
@@ -421,8 +434,14 @@ void main() {
   testWidgets('the month-end rating shows the lessons and feedback first',
       (tester) async {
     final system = await _start(tester);
-    final area = system.focusArea(system.programMonth) ?? system.allGrowthAreas.first;
-    if (system.focusArea(system.programMonth) == null) system.setFocus(area.id, startRating: 2);
+    if (system.focusArea(system.programMonth) == null) {
+      // A plan's own area, else (no plan) the first general template.
+      final first = system.allGrowthAreas.isNotEmpty
+          ? system.allGrowthAreas.first.id
+          : areaTemplates.first.id;
+      system.focusOn(first, startRating: 2);
+    }
+    final area = system.focusArea(system.programMonth)!;
     final drill = system.drillsOf(area).first;
     system.logRep(area, drill, did: 'Ran the meeting', lesson: 'Say the ask first');
     system.logFeedback(area, from: 'Sam', said: 'Clearer than last month');
@@ -837,17 +856,46 @@ void main() {
     tester.view.reset();
   });
 
+  testWidgets('delete my account: type DELETE, the data and the sign-in go', (tester) async {
+    final system = await _start(tester);
+    system.addLog('win', text: 'Something to lose');
+    await _go(tester, '/privacy');
+    await _tap(tester, find.byKey(const Key('delete-account')));
+    final delete = find.widgetWithText(TextButton, 'Delete');
+    expect(tester.widget<TextButton>(delete).onPressed, isNull,
+        reason: 'nothing happens until DELETE is typed');
+    await tester.enterText(find.widgetWithText(TextField, 'Type DELETE'), 'DELETE');
+    await tester.pump();
+    await tester.tap(delete);
+    await _pumpFor(tester, const Duration(seconds: 3));
+    final auth = Provider.of<AuthProvider>(
+        tester.element(find.byType(Navigator).first),
+        listen: false);
+    expect(auth.isAuthenticated, isFalse);
+    expect(system.logsOf('win'), isEmpty);
+    expect(find.text('Delete my account'), findsNothing);
+  });
+
   testWidgets('a notification opens its own page, and the action is right there', (tester) async {
     final system = await _start(tester);
+    // One about a daily item when the plan has such reminders (the example
+    // plan's bed time), else any of today's (a general or partial plan).
+    final all = system.inboxToday();
+    final about = all.where((i) => i.itemId != null).toList();
+    final n = about.isNotEmpty ? about.first : all.first;
     // As a tapped notification does.
-    await _go(tester, '/inbox?id=bed');
-    expect(find.byKey(const Key('inbox-bed')), findsOneWidget);
-    await _tap(tester, find.byKey(const Key('inbox-act-bed')));
-    expect(system.isChecked(system.logicalToday, 'bed'), isTrue);
+    await _go(tester, '/inbox?id=${n.id}');
+    expect(find.byKey(Key('inbox-${n.id}')), findsOneWidget);
+    if (n.itemId != null) {
+      await _tap(tester, find.byKey(Key('inbox-act-${n.id}')));
+      expect(system.isChecked(system.logicalToday, n.itemId!), isTrue);
+    } else {
+      expect(find.byKey(Key('inbox-act-${n.id}')), findsOneWidget);
+    }
     // Today's bell opens the centre.
     await _go(tester, '/home');
     await _tap(tester, find.byKey(const Key('inbox-bell')));
-    await _reach(tester, find.byKey(const Key('inbox-bed')));
+    await _reach(tester, find.byKey(Key('inbox-${n.id}')));
   });
 
   testWidgets('plan the day: give one of today\'s three a time', (tester) async {

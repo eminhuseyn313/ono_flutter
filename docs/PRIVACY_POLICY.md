@@ -1,6 +1,6 @@
 # ONO privacy policy (draft for Emin to approve)
 
-Draft, 22 Dec 2026. The App Store needs a public privacy policy link. Nothing here is live: once approved, it can be published at `web/privacy.html` (the GitHub Pages site) and its link entered in App Store Connect. Fill in the two [BRACKETED] items first.
+Draft, 22 Dec 2026; updated 23 Dec 2026 (account deletion, care details). The App Store needs a public privacy policy link. Nothing here is live: once approved, it can be published at `web/privacy.html` (the GitHub Pages site) and its link entered in App Store Connect. Fill in the two [BRACKETED] items first.
 
 ---
 
@@ -21,7 +21,9 @@ ONO is a personal development app. It has no ads, does not sell data and does no
 
 **Messages.** ONO never messages anyone. Progress notes, partner updates and similar texts are copied for you to send yourself.
 
-**Your control.** Export everything as a file, export your journal as text, or delete everything (on the device and in the cloud) at any time from Your data & privacy.
+**Care details.** If you add your birth year (and, optionally, sex) under Care to see which check-ups to ask your doctor about, they stay in your own data and are never sent to the weekly brief.
+
+**Your control.** Export everything as a file, export your journal as text, delete everything (on the device and in the cloud), or delete your account itself, at any time from Me → Settings → Your data & privacy. Deleting your account removes your sign-in and your cloud copy for good.
 
 **Children.** ONO is not directed at children under 13.
 

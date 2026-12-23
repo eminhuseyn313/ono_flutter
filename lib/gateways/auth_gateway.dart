@@ -49,6 +49,10 @@ abstract class AuthGateway {
   /// returns an error message, or null when it worked.
   Future<String?> updatePassword(String password);
 
+  /// Deletes the signed-in account for good (sign-in and its cloud copy),
+  /// then signs out; returns an error message, or null when it worked.
+  Future<String?> deleteAccount();
+
   /// Sign in with Apple.
   Future<AuthResult> signInWithApple();
 

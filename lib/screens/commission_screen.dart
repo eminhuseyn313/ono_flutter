@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/emin_system.dart';
+import '../data/general_program.dart';
 import '../models/personal_system.dart';
 import '../providers/personal_system_provider.dart';
 import '../theme/app_theme.dart';
@@ -28,9 +29,13 @@ class _CommissionScreenState extends State<CommissionScreen> {
   // Empty until he weighs in: no made-up numbers.
   final _weight = TextEditingController();
   final Map<String, bool> _reminders = {
-    for (final r in reminderDefs) r.id: r.defaultOn,
+    for (final r in _defs) r.id: r.defaultOn,
   };
   bool _permissionAsked = false;
+
+  /// The plan's reminders, or the general ones when it lists none.
+  static List<ReminderDef> get _defs =>
+      reminderDefs.isNotEmpty ? reminderDefs : generalReminderDefs;
 
   static const _steps = 5;
 
@@ -329,7 +334,7 @@ class _CommissionScreenState extends State<CommissionScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Column(
               children: [
-                for (final r in reminderDefs)
+                for (final r in _defs)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
