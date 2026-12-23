@@ -4926,6 +4926,29 @@ class PersonalSystemProvider extends ChangeNotifier {
     return b.toString().trim();
   }
 
+  /// What a circle update shares for the week of [anyDay], before the
+  /// person adds a note and taps Share: counts only — days held, hard days,
+  /// the week's three — plus their pact's commitment if they have one.
+  /// Never notes, names, health or anything else they logged.
+  Map<String, dynamic> circleWeekBody(DateTime anyDay) {
+    final week = weekStartOf(anyDay);
+    final days = [
+      for (final d in weekDays(week))
+        if (!d.isAfter(logicalToday) && !d.isBefore(programStart) && !isExcused(d) && !isPaused(d)) d
+    ];
+    final closed = [for (final d in days) if (d.isBefore(logicalToday) || isHeld(d)) d];
+    final (done, set) = weekOutcomeScore(week);
+    final hard = hardDaysInWeek(week).values.fold(0, (a, b) => a + b);
+    return {
+      'held': closed.where(isHeld).length,
+      'days': closed.length,
+      'hard': hard,
+      'three_done': done,
+      'three_set': set,
+      if ((partner?.str('mine') ?? '').trim().isNotEmpty) 'commitment': partner!.str('mine')!.trim(),
+    };
+  }
+
   /// Weeks each side kept the pact, over the last [weeks] check-ins.
   ({int mine, int theirs, int weeks}) partnerRecord({int weeks = 4}) {
     final p = partner;

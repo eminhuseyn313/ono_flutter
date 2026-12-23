@@ -19,7 +19,7 @@ ONO is a personal development app. It has no ads, does not sell data and does no
 
 **The weekly brief.** On Sundays a summary of your week (scores, goals, habits and similar counts) may be sent to an AI service to write your brief. Your notes, letters, journal entries, thoughts, conversations, body weight, money amounts and what you know about your people are never sent. The full list is on Me → Settings → Your data & privacy.
 
-**Messages.** ONO never messages anyone. Progress notes, partner updates and similar texts are copied for you to send yourself.
+**What other people see.** Only if you start or join a partner pact or circle (Partner & circle). Its members — at most eight people you invited or who invited you with a code — see your first name and, each week, the update you choose to share: the days you held your plan, hard days, how many of the week's three you did, your commitment and how it went, and a win or a line if you add them. You see the update in full before it is shared, and nothing is shared unless you tap Share. They never see anything else you keep in ONO. Leaving a circle removes your updates from it; deleting your account removes everything. Other texts — progress notes, coach reports, feedback asks, gratitude letters — are copied for you to send yourself.
 
 **Care details.** If you add your birth year (and, optionally, sex) under Care to see which check-ups to ask your doctor about, they stay in your own data and are never sent to the weekly brief.
 

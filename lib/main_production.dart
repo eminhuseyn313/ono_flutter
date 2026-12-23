@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'gateways/circle_gateway.dart';
 import 'gateways/supabase_auth_gateway.dart';
 import 'gateways/supabase_personal_system_gateway.dart';
 import 'services/brief_generator.dart';
@@ -46,6 +47,7 @@ void main() async {
     health: createHealthService(),
     widgets: createWidgetSync(),
     calendar: createCalendarService(),
+    circles: SupabaseCircleGateway(client),
     shortcuts: kIsWeb ? const NoopAppShortcuts() : QuickActionShortcuts(),
     briefGenerator: RemoteBriefGenerator((body) async {
       final res = await client.functions.invoke('weekly-brief', body: body);

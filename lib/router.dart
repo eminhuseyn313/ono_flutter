@@ -44,6 +44,7 @@ import 'screens/plan_builder_screen.dart';
 import 'screens/privacy_screen.dart';
 import 'screens/packs_screen.dart';
 import 'screens/partner_screens.dart';
+import 'screens/circle_screen.dart';
 import 'screens/direction_screens.dart';
 import 'screens/move_screen.dart';
 import 'screens/conversation_screen.dart';
@@ -158,6 +159,7 @@ const appRoutes = [
   '/plan-day',
   '/packs',
   '/partner',
+  '/circle',
   '/coach-report',
   '/record',
   '/odyssey',
@@ -301,6 +303,7 @@ GoRouter createRouter(AuthProvider authProvider,
       _slide('/plan-more', (s) => const PlanMoreScreen()),
       _slide('/packs', (_) => const PacksScreen()),
       _slide('/partner', (_) => const PartnerScreen()),
+      _slide('/circle', (_) => const CircleScreen()),
       _slide('/coach-report', (_) => const RecordScreen(initialFor: 1)),
       _slide('/record', (s) => RecordScreen(initialFor: s.uri.queryParameters['for'] == 'coach' ? 1 : 0)),
       _slide('/odyssey', (_) => const OdysseyScreen()),

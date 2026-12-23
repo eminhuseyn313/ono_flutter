@@ -169,8 +169,8 @@ class PrivacyScreen extends StatelessWidget {
                   'Only if you add them on Care, to list check-ups worth asking your doctor about. Stored like your other data, never sent to the coach; "Forget these" on Care removes them.'),
               _point(
                   Icons.send_outlined,
-                  'Nothing is sent for you',
-                  'Progress notes, partner updates, coach reports, feedback asks and gratitude letters are copied for you to send yourself. ONO never messages anyone.'),
+                  'What others see',
+                  'Only in a partner pact or circle you started or joined (Partner & circle): the people in it see your first name and, each week, the update you share — days you held your plan, hard days, how many of the week\'s three you did, your commitment and how it went, and a win or a line if you add them. You see it in full before it goes, and nothing goes without you tapping Share. They never see anything else you keep in ONO. Leaving a circle removes your updates; deleting your account removes everything. Progress notes, coach reports, feedback asks and gratitude letters are still copied for you to send yourself.'),
             ],
           ),
         ),

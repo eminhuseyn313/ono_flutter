@@ -164,6 +164,8 @@ const List<ToolEntry> toolIndex = [
       words: ['manual', 'team', 'working style']),
   ToolEntry('Progress note', 'Your week in five lines for someone who cares', '/note', 'People',
       words: ['update', 'report', 'manager']),
+  ToolEntry('Partner & circle, live', 'Share a short weekly update with a partner or a circle of up to eight', '/circle', 'People',
+      words: ['circle', 'group', 'partner', 'accountability', 'friends', 'share', 'together', 'team', 'buddy']),
   ToolEntry('Accountability partner', 'A weekly pact with one person', '/partner', 'People',
       words: ['buddy', 'pact', 'accountability']),
   ToolEntry('Feedback round', 'Ask three people one question each quarter', '/360', 'People',

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import 'gateways/auth_gateway.dart';
 import 'gateways/personal_system_gateway.dart';
+import 'gateways/circle_gateway.dart';
+import 'providers/circle_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/personal_system_provider.dart';
 import 'router.dart';
@@ -29,6 +31,9 @@ class OnoApp extends StatefulWidget {
   final AppShortcuts shortcuts;
   final CalendarService? calendar;
 
+  /// Partner and circles; offline (nothing shared) when not given.
+  final CircleGateway? circles;
+
   const OnoApp({
     super.key,
     required this.authGateway,
@@ -39,6 +44,7 @@ class OnoApp extends StatefulWidget {
     this.widgets,
     this.shortcuts = const NoopAppShortcuts(),
     this.calendar,
+    this.circles,
   });
 
   @override
@@ -48,6 +54,7 @@ class OnoApp extends StatefulWidget {
 class _OnoAppState extends State<OnoApp> with WidgetsBindingObserver {
   late final AuthProvider _auth;
   late final PersonalSystemProvider _system;
+  late final CircleProvider _circles;
   late final GoRouter _router;
 
   @override
@@ -64,6 +71,7 @@ class _OnoAppState extends State<OnoApp> with WidgetsBindingObserver {
       widgets: widget.widgets,
       calendar: widget.calendar,
     );
+    _circles = CircleProvider(gateway: widget.circles ?? const OfflineCircleGateway());
     _router = createRouter(_auth);
     HardwareKeyboard.instance.addHandler(_onKey);
     _auth.addListener(_onAuth);
@@ -110,6 +118,7 @@ class _OnoAppState extends State<OnoApp> with WidgetsBindingObserver {
   Future<void> _onAuth() async {
     if (_auth.status == AuthStatus.unauthenticated) {
       _system.signedOut();
+      _circles.clear();
       _pendingRoute = null;
     }
     if (_auth.status != AuthStatus.authenticated) return;
@@ -162,6 +171,7 @@ class _OnoAppState extends State<OnoApp> with WidgetsBindingObserver {
     _auth.removeListener(_onAuth);
     _auth.dispose();
     _system.dispose();
+    _circles.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _router.dispose();
     super.dispose();
@@ -179,6 +189,7 @@ class _OnoAppState extends State<OnoApp> with WidgetsBindingObserver {
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: _auth),
         ChangeNotifierProvider<PersonalSystemProvider>.value(value: _system),
+        ChangeNotifierProvider<CircleProvider>.value(value: _circles),
       ],
       child: MaterialApp.router(
         title: 'ONO',

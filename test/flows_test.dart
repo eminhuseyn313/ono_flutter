@@ -22,6 +22,8 @@ import 'package:ono/widgets/ono_ui.dart';
 
 import 'support/fake_health.dart';
 import 'package:ono/time.dart';
+import 'package:ono/gateways/circle_gateway.dart';
+import 'package:ono/providers/circle_provider.dart';
 
 /// Tapping through the newer tools as a person would, then checking what
 /// was saved. The smoke test (widget_test.dart) only checks that screens
@@ -35,7 +37,7 @@ Future<void> _pumpFor(WidgetTester tester, Duration total) async {
 }
 
 Future<PersonalSystemProvider> _start(WidgetTester tester,
-    {Size size = const Size(1179, 2556), MockAuthGateway? auth}) async {
+    {Size size = const Size(1179, 2556), MockAuthGateway? auth, CircleGateway? circles}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -44,6 +46,7 @@ Future<PersonalSystemProvider> _start(WidgetTester tester,
     personalGateway: MockPersonalSystemGateway(),
     reminders: NoopReminderService(),
     health: FakeHealthService(),
+    circles: circles,
   ));
   await _pumpFor(tester, const Duration(seconds: 2));
   await Provider.of<AuthProvider>(tester.element(find.byType(Scaffold).first),
@@ -877,6 +880,81 @@ void main() {
     expect(system.logsOf('wellbeing'), hasLength(1));
     expect(system.latestWellbeing?.score, 0);
     expect(find.byKey(const Key('support-link')), findsOneWidget);
+  });
+
+  testWidgets('partner & circle: start, they join, share a week, both see it, leave', (tester) async {
+    final server = MemoryCircleServer();
+    final system = await _start(tester, circles: MemoryCircleGateway(server, 'me'));
+    system.setWeekOutcome(system.logicalToday, 0, 'Ship the draft');
+    await _go(tester, '/circle');
+    await _tap(tester, find.byKey(const Key('circle-new-partner')));
+    await tester.enterText(find.byKey(const Key('circle-field-2')), 'Ana');
+    await _tap(tester, find.byKey(const Key('circle-field-ok')));
+    await _pumpFor(tester, const Duration(seconds: 1));
+    final circle = server.circles.values.single;
+    expect(circle.isPartner, isTrue);
+    // The other person joins with the code, from their own account.
+    final them = CircleProvider(gateway: MemoryCircleGateway(server, 'them'));
+    await them.join(circle.code.toLowerCase(), 'Sam');
+    expect(server.members[circle.id]!.length, 2);
+    // A third can't: a pact holds two.
+    final third = CircleProvider(gateway: MemoryCircleGateway(server, 'third'));
+    await expectLater(third.join(circle.code, 'Lee'), throwsA(contains('full')));
+    // Share: the preview shows exactly what goes.
+    final circles = Provider.of<CircleProvider>(tester.element(find.byType(Navigator).first), listen: false);
+    await circles.refresh();
+    await tester.pump();
+    await _tap(tester, find.byKey(Key('circle-share-${circle.id}')));
+    expect(find.byKey(const Key('circle-preview')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('circle-preview')), matching: find.textContaining("Week's three: 0 of 1")),
+        findsOneWidget);
+    await tester.enterText(find.byKey(const Key('circle-win')), 'Finished the outline');
+    await tester.pump();
+    await _tap(tester, find.byKey(const Key('circle-share-send')));
+    await _pumpFor(tester, const Duration(seconds: 1));
+    final mine = server.updates.single;
+    expect(mine.userId, 'me');
+    expect(mine.body['win'], 'Finished the outline');
+    // Only counts and what they typed: no other logs, no names.
+    expect(mine.body.keys.toSet().difference({'held', 'days', 'hard', 'three_done', 'three_set', 'commitment', 'kept', 'win', 'note'}),
+        isEmpty);
+    // They see it from their side, and share back.
+    await them.refresh();
+    expect(them.updateOf(circle.id, 'me', system.logicalToday)!.body['win'], 'Finished the outline');
+    await them.share(circle.id, system.logicalToday, {'held': 4, 'days': 5, 'note': 'Good week'});
+    await circles.refresh();
+    await tester.pump();
+    expect(find.text('Good week'), findsOneWidget);
+    // A full circle card fits an iPhone SE with the largest standard text.
+    tester.view.physicalSize = const Size(750, 1334);
+    tester.view.devicePixelRatio = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -300), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(tester.takeException(), isNull);
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    await tester.pump();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000), warnIfMissed: false);
+    await tester.pump();
+    // Leaving takes my updates with me.
+    await _tap(tester, find.byKey(Key('circle-leave-${circle.id}')));
+    await _tap(tester, find.byKey(const Key('circle-leave-yes')));
+    await _pumpFor(tester, const Duration(seconds: 1));
+    expect(server.updates.where((u) => u.userId == 'me'), isEmpty);
+    expect(server.members[circle.id]!.map((m) => m.userId), ['them']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('partner & circle without an account says so, and keeps the pact by message', (tester) async {
+    await _start(tester);
+    await _go(tester, '/circle');
+    expect(find.textContaining('Sharing needs an ONO account'), findsOneWidget);
   });
 
   testWidgets('proof of skill: before and after, and a card with only the counts', (tester) async {

@@ -696,6 +696,14 @@ class MeScreen extends StatelessWidget {
                 onTap: () => context.push('/partner'),
               ),
               LinkRow(
+                route: '/circle',
+                icon: Icons.groups_outlined,
+                color: AppColors.social,
+                title: 'Partner & circle, live',
+                subtitle: 'Share a weekly update with each other in ONO',
+                onTap: () => context.push('/circle'),
+              ),
+              LinkRow(
                 route: '/360',
                 icon: Icons.groups_2_outlined,
                 color: AppColors.social,

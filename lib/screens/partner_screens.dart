@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -85,6 +86,16 @@ class _PartnerScreenState extends State<PartnerScreen> {
       subtitle:
           'One person, one promise each, one check-in a week. Telling someone how it went makes you far more likely to follow through.',
       children: [
+        const SizedBox(height: 10),
+        LinkRow(
+          key: const Key('partner-live'),
+          route: '/circle',
+          icon: Icons.groups_outlined,
+          color: AppColors.social,
+          title: 'Share live in ONO instead',
+          subtitle: 'Both of you see each other\'s week — no copying',
+          onTap: () => context.push('/circle'),
+        ),
         const SizedBox(height: 14),
         if (editing) ...[
           _field(_name, 'Partner', 'A friend, colleague or sibling'),

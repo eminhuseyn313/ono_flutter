@@ -56,6 +56,7 @@ In App Store Connect you also need:
 - **App Privacy**: in offline mode ONO collects nothing ("Data Not Collected"). If you switch to the Supabase build, declare the account email and the health/fitness data you sync.
 - **Age rating** questionnaire, category (Health & Fitness or Productivity), and pricing.
 
+- **Partner & circle** needs its tables once: `supabase db push` (migration `20261223120000_circles.sql`). Until then the screen says it couldn't reach the server.
 - **Account deletion** (Apple guideline 5.1.1(v)): Me → Settings → Your data & privacy → **Delete my account**. It needs the `delete-account` function deployed once: `supabase functions deploy delete-account` (it uses only keys Supabase sets itself). Until then the button says the account could not be deleted, after deleting the data.
 - **Demo account for App Review**: sign up in the app with an address you control (for example a `+review` alias of your email) and a password used nowhere else, build a short plan, then put both in App Store Connect → ONO → App Review Information → Sign-in required.
 - **Sign in with Apple**: Supabase → Authentication → Sign In / Providers → Apple → on, Client IDs `com.eminhuseynzade.ono`. Native sign-in on the iPhone and Mac needs only that (no secret key) — the key and Services ID are for the web only.
