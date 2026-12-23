@@ -1471,6 +1471,8 @@ class PersonalSystemProvider extends ChangeNotifier {
     ('learned', 'What have I learned?'),
     ('helps', 'What helps me?'),
     ('week', 'How was my week?'),
+    ('nextweek', 'What about next week?'),
+    ('question', 'Ask me a question'),
     ('woop', 'Plan a goal with me'),
   ];
 
@@ -1488,6 +1490,8 @@ class PersonalSystemProvider extends ChangeNotifier {
   // over the general "now".
   static const _askWords = {
     'woop': ['woop', 'wish', 'obstacle'],
+    'nextweek': ['upcoming', 'ahead', 'coming'],
+    'question': ['question', 'reflect', 'reflection', 'think', 'journal'],
     'week': ['week', 'weekly', 'recap', 'summary', 'review'],
     'goals': ['goal', 'goals', 'target', 'milestone', 'aim'],
     'slipping': ['slip', 'slipping', 'miss', 'missing', 'behind', 'skip', 'failing', 'stuck'],
@@ -1510,6 +1514,34 @@ class PersonalSystemProvider extends ChangeNotifier {
       }
     }
     return best;
+  }
+
+  /// One question to think about, from their own week: a promise due, a
+  /// slipping item, a goal behind, the week's three — else a general one
+  /// that changes by the day.
+  String weeklyQuestion(DateTime day) {
+    final slip = slippingItem;
+    if (slip != null) return 'What usually gets in the way of "${slip.title}" — and what would make it easier tomorrow?';
+    for (final g in activeGoals) {
+      final pace = goalPace(g);
+      if (pace == 'behind' || pace == 'past due') {
+        return '"${g.text.trim()}" is behind. What would you do if you had to make one step of progress this week?';
+      }
+    }
+    final (done, set) = weekOutcomeScore(day);
+    if (set > 0 && done == set) return 'All three done this week. What made that possible, and how do you keep it?';
+    final wins = winsInWeek(weekStartOf(day));
+    if (wins.isNotEmpty) return 'You wrote "${wins.first.text.trim()}". What did it show you about yourself?';
+    const general = [
+      'What did you avoid this week, and what is the smallest step toward it?',
+      'Who helped you lately — and do they know?',
+      'What would you stop doing if no one would notice?',
+      'What gave you energy this week, and what drained it?',
+      'If next week went really well, what would be different?',
+      'What are you proud of that no one saw?',
+      'What is one thing you learned the hard way recently?',
+    ];
+    return general[day.daysSince(DateTime(2000)) % general.length];
   }
 
   /// The person [text] names (from People), or null.
@@ -1589,6 +1621,39 @@ class PersonalSystemProvider extends ChangeNotifier {
           ('The week', '/week'),
           if (day.weekday >= DateTime.friday) ('Sunday report', '/weekly-coaching'),
         ]);
+      case 'nextweek':
+        // From Friday it's the coming week; earlier, the rest of this one.
+        final next = day.weekday >= DateTime.friday;
+        final week = next ? weekStartOf(day).plusDays(7) : weekStartOf(day);
+        final end = week.plusDays(7);
+        final proposed = proposedOutcomes(week);
+        final (_, set) = weekOutcomeScore(week);
+        final ahead = lookForward(week)?.text ?? '';
+        final promises = [
+          for (final p in openPromises)
+            if ((p.str('by') ?? '9999').compareTo(dateKey(end)) < 0 && !_isGone(p.str('to'))) p
+        ];
+        final due = peopleDue.take(2).map((p) => p.text.trim()).toList();
+        final slip = slippingItem;
+        return AskAnswer(next ? 'Next week' : 'The rest of this week', [
+          if (set > 0)
+            'Your three are set — keep them in sight.'
+          else if (proposed.isNotEmpty)
+            'Three to consider: ${proposed.take(3).map((o) => o.text).join('; ')}'
+          else
+            'Choose three outcomes that would make the week count.',
+          for (final p in promises.take(2))
+            'Promised${(p.str('to') ?? '').isEmpty ? '' : ' to ${p.str('to')}'}: ${p.text.trim()}',
+          if (due.isNotEmpty) 'Due a hello: ${due.join(', ')}.',
+          if (slip != null) 'Make "${slip.title}" easier: a smaller version, or a better cue.',
+          if (ahead.isNotEmpty) 'To look forward to: $ahead' else 'Nothing to look forward to yet: plan one good thing.',
+          if (!restPlannedSoon) 'No rest planned in the next eight weeks.',
+        ], [
+          const ('Plan the week', '/week'),
+          if (slip != null) ('If-then plans', '/plans'),
+        ]);
+      case 'question':
+        return AskAnswer('A question for you', [weeklyQuestion(day)], const [('Write it down', '/note')]);
       case 'now':
         if (nextBlock(now) case final b? when b.start <= now.hour * 60 + now.minute) {
           return AskAnswer('Do this now', [b.title, 'On your plan until ${DayBlock.clock(b.start + b.minutes)}.'],
@@ -10366,7 +10431,6 @@ class AskAnswer {
   const AskAnswer(this.title, this.lines, this.actions);
 }
 
-/// One notification in the notification centre.
 /// What a month of practice shows: see [PersonalSystemProvider.skillProof].
 class SkillProof {
   final GrowthArea area;
@@ -10391,6 +10455,7 @@ class SkillProof {
   });
 }
 
+/// One notification in the notification centre.
 class InboxItem {
   final String id;
   final DateTime at;

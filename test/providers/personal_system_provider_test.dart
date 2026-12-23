@@ -4683,6 +4683,21 @@ void main() {
     p.clock = () => _today;
   });
 
+  test('Ask ONO: next week and a question, from their own week', () async {
+    final p = await _commissioned();
+    expect(PersonalSystemProvider.askIntent('what is coming up'), 'nextweek');
+    expect(PersonalSystemProvider.askIntent('give me a question to reflect on'), 'question');
+    expect(PersonalSystemProvider.askIntent('Plan a goal with me'), isNot('nextweek'));
+    final next = p.ask('nextweek', _today);
+    expect(next.lines, isNotEmpty);
+    expect(next.actions.map((a) => a.$2), contains('/week'));
+    // A win this week becomes the question.
+    p.addLog('win', date: p.logicalToday, text: 'Said no to the extra project');
+    final q = p.ask('question', _today);
+    expect(q.title, 'A question for you');
+    expect(q.lines.single, isNotEmpty);
+  });
+
   test('Ask ONO answers from their own days', () async {
     final p = await _commissioned();
     expect(PersonalSystemProvider.askIntent('what should I do right now?'), 'now');
