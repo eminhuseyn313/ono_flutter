@@ -108,6 +108,8 @@ const List<ToolEntry> toolIndex = [
       words: ['one on one', 'manager', 'decisions', 'readiness', 'career cockpit', 'delegate', 'hand off', 'handover']),
 
   // Practice
+  ToolEntry('Proof of skill', 'A month of practice, before and after, and a card to share', '/proof', 'Practice',
+      words: ['proof', 'progress', 'share', 'before', 'after', 'portfolio', 'skill', 'show']),
   ToolEntry('Your playbook', 'Every lesson you wrote, in one place — pin the ones to live by', '/playbook', 'Practice',
       words: ['lessons', 'learned', 'principles', 'rules', 'insights', 'wisdom']),
   ToolEntry('When life changes', 'A move, a new job, a baby, an ending: rebuild the few habits that matter', '/change', 'Hard moments',

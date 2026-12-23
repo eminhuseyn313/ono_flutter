@@ -7409,6 +7409,47 @@ class PersonalSystemProvider extends ChangeNotifier {
         'action': action.trim(),
       });
 
+  /// Proof of skill for a month's growth area: where it started and ended
+  /// (ratings 1–5), the first and last rep in their own words, how many
+  /// reps and how many people gave feedback. Null without an area or a rep.
+  SkillProof? skillProof([int? month]) {
+    final m = month ?? programMonth;
+    final area = focusArea(m);
+    if (area == null) return null;
+    final reps = repsIn(area.id, m)..sort((a, b) => a.date.compareTo(b.date));
+    if (reps.isEmpty) return null;
+    final (start, end) = focusRatings(m);
+    final people = <String>{
+      for (final f in feedbackIn(area.id, m))
+        if ((f.str('from') ?? '').trim().isNotEmpty) f.str('from')!.trim().toLowerCase(),
+    };
+    return SkillProof(
+      area: area,
+      month: m,
+      start: start,
+      end: end,
+      reps: reps.length,
+      feedbackPeople: people.length,
+      first: reps.first,
+      last: reps.length > 1 ? reps.last : null,
+    );
+  }
+
+  /// Months of this program with proof of skill, newest first.
+  List<int> get proofMonths => [
+        for (var m = programMonth; m >= 1; m--)
+          if (skillProof(m) != null) m,
+      ];
+
+  /// The share card's words: only the area, ratings and counts — never
+  /// notes, lessons or names.
+  static String skillProofLine(SkillProof p) => [
+        p.start != null && p.end != null
+            ? '${p.area.name}: ${p.start} → ${p.end}'
+            : p.area.name,
+        '${p.reps} rep${p.reps == 1 ? '' : 's'}${p.feedbackPeople > 0 ? ' · ${p.feedbackPeople} ${p.feedbackPeople == 1 ? 'person' : 'people'} gave feedback' : ''}',
+      ].join('\n');
+
   List<LogEntry> feedbackIn(String areaId, int month) => [
         for (final l in logsOf('feedback'))
           if (l.str('area') == areaId &&
@@ -10326,6 +10367,30 @@ class AskAnswer {
 }
 
 /// One notification in the notification centre.
+/// What a month of practice shows: see [PersonalSystemProvider.skillProof].
+class SkillProof {
+  final GrowthArea area;
+  final int month;
+  final int? start;
+  final int? end;
+  final int reps;
+  final int feedbackPeople;
+  final LogEntry first;
+
+  /// The last rep, when there was more than one.
+  final LogEntry? last;
+  const SkillProof({
+    required this.area,
+    required this.month,
+    required this.start,
+    required this.end,
+    required this.reps,
+    required this.feedbackPeople,
+    required this.first,
+    required this.last,
+  });
+}
+
 class InboxItem {
   final String id;
   final DateTime at;

@@ -450,6 +450,20 @@ class _Plan extends StatelessWidget {
             ],
           ),
         ),
+        if (system.skillProof() != null) ...[
+          const SizedBox(height: 10),
+          OnoCard(
+            padding: EdgeInsets.zero,
+            child: LinkRow(
+              key: const Key('growth-proof'),
+              icon: Icons.workspace_premium_outlined,
+              color: AppColors.skill,
+              title: 'Proof of skill',
+              subtitle: 'Before and after this month, and a card to share',
+              onTap: () => context.push('/proof'),
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         Center(
           child: TextButton(

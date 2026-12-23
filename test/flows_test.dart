@@ -879,6 +879,38 @@ void main() {
     expect(find.byKey(const Key('support-link')), findsOneWidget);
   });
 
+  testWidgets('proof of skill: before and after, and a card with only the counts', (tester) async {
+    final system = await _start(tester);
+    if (system.focusArea(system.programMonth) == null) {
+      final first = system.allGrowthAreas.isNotEmpty
+          ? system.allGrowthAreas.first.id
+          : areaTemplates.first.id;
+      system.focusOn(first, startRating: 2);
+    }
+    final area = system.focusArea(system.programMonth)!;
+    final drill = system.drillsOf(area).first;
+    system.logRep(area, drill, did: 'First try, notes everywhere', lesson: 'Fewer slides');
+    system.logRep(area, drill, did: 'Ran it from one card', lesson: 'Say the ask first');
+    system.logFeedback(area, from: 'Sam', said: 'Much clearer');
+    system.rateFocusEnd(4);
+    final p = system.skillProof()!;
+    expect(p.reps, 2);
+    expect(p.feedbackPeople, 1);
+    await _go(tester, '/proof');
+    expect(find.text('First try, notes everywhere'), findsOneWidget);
+    expect(find.text('Ran it from one card'), findsOneWidget);
+    // The card: the area, ratings and counts — never notes or names.
+    final card = find.byKey(const Key('proof-card'));
+    expect(find.descendant(of: card, matching: find.textContaining('2 reps')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.textContaining('Ran it')), findsNothing);
+    expect(find.descendant(of: card, matching: find.textContaining('Sam')), findsNothing);
+    expect(PersonalSystemProvider.skillProofLine(p), isNot(contains('Sam')));
+    // Sharing never fails loudly: a picture, else the words copied.
+    await _tap(tester, find.byKey(const Key('proof-share')));
+    await _pumpFor(tester, const Duration(seconds: 11));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('delete my account: type DELETE, the data and the sign-in go', (tester) async {
     final system = await _start(tester);
     system.addLog('win', text: 'Something to lose');

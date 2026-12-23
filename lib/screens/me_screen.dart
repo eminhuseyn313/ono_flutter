@@ -504,6 +504,16 @@ class MeScreen extends StatelessWidget {
                 onTap: () => context.push('/aar'),
               ),
               LinkRow(
+                route: '/proof',
+                icon: Icons.workspace_premium_outlined,
+                color: AppColors.skill,
+                title: 'Proof of skill',
+                subtitle: system.proofMonths.isEmpty
+                    ? 'A month\'s practice, before and after'
+                    : '${system.proofMonths.length} month${system.proofMonths.length == 1 ? '' : 's'} of practice to show',
+                onTap: () => context.push('/proof'),
+              ),
+              LinkRow(
                 route: '/playbook',
                 icon: Icons.menu_book_outlined,
                 color: AppColors.skill,
