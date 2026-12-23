@@ -34,7 +34,8 @@ class GrowthScreen extends StatelessWidget {
         children: [
           if (system.monthGrowthLine(system.programMonth) case final l?) ...[
             const SizedBox(height: 12),
-            Text('This month: $l', style: AppText.small(color: AppColors.white)),
+            Text('This month: $l',
+                style: AppText.small(color: AppColors.white)),
           ],
           _Chooser(
               suggested: system.suggestedAreaFor(m).id,
@@ -46,16 +47,20 @@ class GrowthScreen extends StatelessWidget {
     final area = system.focusArea();
     return OnoPage(
       showBack: true,
-      eyebrow: 'Month ${system.programMonth} · growth plan',
+      eyebrow: area == null
+          ? 'Month ${system.programMonth} · growth plan'
+          : 'Month ${system.programMonth} · day ${system.dayOfMonth}',
       title: area?.name ?? 'Choose what to grow',
-      subtitle: area?.bar ??
-          'One area a month. Practise it on your real work, reflect on every rep, and ask someone who sees you do it.',
+      subtitle: area != null
+          ? null
+          : 'One area a month. Practise it on your real work, reflect on every rep, and ask someone who sees you do it.',
       children: area == null
           ? [
               if (system.programMonth > 1 &&
                   system.monthGrowthLine(system.programMonth - 1) != null) ...[
                 const SizedBox(height: 12),
-                Text('Last month: ${system.monthGrowthLine(system.programMonth - 1)}',
+                Text(
+                    'Last month: ${system.monthGrowthLine(system.programMonth - 1)}',
                     style: AppText.small(color: AppColors.white)),
               ],
               _Chooser(suggested: system.suggestedArea.id),
@@ -68,6 +73,7 @@ class GrowthScreen extends StatelessWidget {
 class _Chooser extends StatefulWidget {
   final String suggested;
   final String? current;
+
   /// The month being chosen for (null: this month).
   final int? month;
   const _Chooser({required this.suggested, this.current, this.month});
@@ -170,12 +176,14 @@ class _ChooserState extends State<_Chooser> {
             levels: levelsOf(system.areaById(_area)),
             onChanged: (v) => setState(() => _rating = v)),
         const SizedBox(height: 16),
-        PrimaryButton('Grow this for month ${widget.month ?? system.programMonth}',
+        PrimaryButton(
+            'Grow this for month ${widget.month ?? system.programMonth}',
             icon: Icons.trending_up_rounded, onPressed: () {
           system.focusOn(_area, startRating: _rating, month: widget.month);
           HapticFeedback.mediumImpact();
           if (widget.month != null) {
-            toast(context, 'Set for month ${widget.month}. It starts on day 1.');
+            toast(
+                context, 'Set for month ${widget.month}. It starts on day 1.');
             if (Navigator.of(context).canPop()) Navigator.of(context).pop();
             return;
           }
@@ -229,7 +237,51 @@ class _RatingRow extends StatelessWidget {
 
 class _Plan extends StatelessWidget {
   final GrowthArea area;
-  const _Plan({required this.area});
+  _Plan({required this.area});
+
+  final _feedbackKey = GlobalKey();
+
+  void _show(GlobalKey key) {
+    final c = key.currentContext;
+    if (c != null) {
+      Scrollable.ensureVisible(c,
+          duration: const Duration(milliseconds: 300), alignment: 0.05);
+    }
+  }
+
+  void _levelsSheet(BuildContext context, GrowthArea area) {
+    final levels = levelsOf(area);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      backgroundColor: AppColors.card,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+          child: Column(
+            key: const Key('growth-levels'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Levels', style: AppText.title()),
+              const SizedBox(height: 6),
+              Text('Where you want to be: ${area.bar}', style: AppText.body()),
+              const SizedBox(height: 12),
+              for (var i = 0; i < levels.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('${i + 1}  ${levels[i]}',
+                      style: AppText.body(color: AppColors.white)),
+                ),
+              const SizedBox(height: 4),
+              PrimaryButton('Done', onPressed: () => Navigator.of(ctx).pop()),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -248,46 +300,70 @@ class _Plan extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(child: StatTile('${reps.length}', 'reps this month')),
-            Expanded(child: StatTile('${feedback.length}', 'feedback heard')),
-            Expanded(
-                child: StatTile(
-                    end == null ? '${start ?? '–'}' : '$start→$end',
-                    end == null
-                        ? 'where you began, of 5'
-                        : 'began → now, of 5')),
-          ],
-        ),
-        const SectionHeader('This week\'s practice'),
-        OnoCard(
-          accent: AppColors.accent,
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(drill.title, style: AppText.heading()),
-              const SizedBox(height: 6),
-              Text(drill.how, style: AppText.body(color: AppColors.white)),
-              const SizedBox(height: 8),
-              Text('You\'ll know it worked: ${drill.signal}',
-                  style: AppText.small(color: AppColors.body)),
-              if (system.lastNextStep(area) case final next?) ...[
-                const SizedBox(height: 8),
-                Text('Last time you said: $next',
-                    style: AppText.small(color: AppColors.white)),
-              ],
-              const SizedBox(height: 8),
-              Text(
-                  'Practised ${system.drillRepsThisWeek(area, drill, timeNow())} of ${PersonalSystemProvider.repsPerDrill} times this week',
-                  style: AppText.eyebrow(color: AppColors.accent)),
-              const SizedBox(height: 12),
-              PrimaryButton('I did it — reflect',
-                  icon: Icons.edit_note_rounded,
-                  onPressed: () => _repSheet(context, system, drill)),
+              Expanded(
+                  child: _Tile(
+                      key: const Key('growth-rating'),
+                      big: '${start ?? '–'} → ${end ?? '?'}',
+                      small: 'where you are · of 5')),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: _Tile(
+                      big: '${reps.length}',
+                      small: feedback.isEmpty
+                          ? 'reps this month'
+                          : 'reps this month · ${feedback.length} feedback')),
             ],
           ),
+        ),
+        const SizedBox(height: 12),
+        _DrillCard(
+          area: area,
+          drill: drill,
+          onRep: () => _repSheet(context, system, drill),
+        ),
+        if (lessons.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+              width: double.infinity,
+              child: OnoCard(
+                key: const Key('growth-last-lesson'),
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('LAST LESSON', style: AppText.eyebrow()),
+                    const SizedBox(height: 6),
+                    Text(lessons.first,
+                        style: AppText.body(color: AppColors.white)),
+                  ],
+                ),
+              )),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+                child: _Pill('Feedback',
+                    key: const Key('growth-pill-feedback'),
+                    onTap: () => _show(_feedbackKey))),
+            const SizedBox(width: 8),
+            Expanded(
+                child: _Pill('Levels',
+                    key: const Key('growth-pill-levels'),
+                    onTap: () => _levelsSheet(context, area))),
+            const SizedBox(width: 8),
+            Expanded(
+                child: _Pill('Proof',
+                    key: const Key('growth-pill-proof'),
+                    onTap: () => system.skillProof() != null
+                        ? context.push('/proof')
+                        : toast(context,
+                            'Log a rep first. Proof shows where you began and where you are now.'))),
+          ],
         ),
         if (reps.isNotEmpty) ...[
           const SectionHeader('What you\'re learning'),
@@ -315,7 +391,7 @@ class _Plan extends StatelessWidget {
               ),
             ),
         ],
-        const SectionHeader('Ask for feedback'),
+        SectionHeader('Ask for feedback', key: _feedbackKey),
         OnoCard(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -330,13 +406,13 @@ class _Plan extends StatelessWidget {
               Text('Then just listen. Say thank you, not "but".',
                   style: AppText.small()),
               const SizedBox(height: 10),
-              GhostButton('Copy the ask',
-                  icon: Icons.copy_rounded,
+              GhostButton('Copy the ask', icon: Icons.copy_rounded,
                   onPressed: () {
                 Clipboard.setData(ClipboardData(
                     text:
                         'Quick question, I\'m working on ${area.name.toLowerCase()}: ${area.ask} One honest sentence is plenty.'));
-                toast(context, 'Copied. Send it to one person who sees you do it.');
+                toast(context,
+                    'Copied. Send it to one person who sees you do it.');
               }),
               const SizedBox(height: 8),
               GhostButton('Log what they said',
@@ -521,8 +597,7 @@ class _Plan extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            PrimaryButton('Add it', icon: Icons.check_rounded,
-                onPressed: () {
+            PrimaryButton('Add it', icon: Icons.check_rounded, onPressed: () {
               if (c[0].text.trim().isEmpty) {
                 toast(ctx, 'Name it first.');
                 return;
@@ -595,19 +670,22 @@ class _Plan extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 10),
-                      Text('Feedback from', style: AppText.small(color: AppColors.white)),
+                      Text('Feedback from',
+                          style: AppText.small(color: AppColors.white)),
                       const SizedBox(height: 4),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          for (final f in PersonalSystemProvider.feedbackSources.entries)
+                          for (final f
+                              in PersonalSystemProvider.feedbackSources.entries)
                             ChoiceChip(
                               key: Key('rep-feedback-${f.key}'),
                               label: Text(f.value),
                               selected: feedbackFrom == f.key,
                               showCheckmark: false,
-                              onSelected: (on) => setSheet(() => feedbackFrom = on ? f.key : null),
+                              onSelected: (on) => setSheet(
+                                  () => feedbackFrom = on ? f.key : null),
                             ),
                         ],
                       ),
@@ -618,20 +696,24 @@ class _Plan extends StatelessWidget {
                           style: AppText.body(color: AppColors.white),
                           decoration: const InputDecoration(
                               labelText: 'The one sub-skill this rep worked on',
-                              hintText: 'e.g. the first 30 seconds, pausing before answering'),
+                              hintText:
+                                  'e.g. the first 30 seconds, pausing before answering'),
                         ),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           value: stretch ?? false,
                           onChanged: (v) => setSheet(() => stretch = v),
-                          title: Text('Just beyond comfort', style: AppText.body(color: AppColors.white)),
-                          subtitle: Text('Hard enough to fail sometimes', style: AppText.small()),
+                          title: Text('Just beyond comfort',
+                              style: AppText.body(color: AppColors.white)),
+                          subtitle: Text('Hard enough to fail sometimes',
+                              style: AppText.small()),
                         ),
                       ],
                       if (!more)
                         TextButton(
                           onPressed: () => setSheet(() => more = true),
-                          child: const Text('More: what you noticed, next time, the sub-skill'),
+                          child: const Text(
+                              'More: what you noticed, next time, the sub-skill'),
                         ),
                       const SizedBox(height: 14),
                       PrimaryButton('Save the rep', icon: Icons.check_rounded,
@@ -711,6 +793,141 @@ class _Plan extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  final String big;
+  final String small;
+  const _Tile({super.key, required this.big, required this.small});
+
+  @override
+  Widget build(BuildContext context) => OnoCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(big, style: AppText.title()),
+            const SizedBox(height: 2),
+            Text(small, style: AppText.small()),
+          ],
+        ),
+      );
+}
+
+class _Pill extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _Pill(this.label, {super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AppColors.cardLight,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.heading()),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// This week's drill, in the accent colour: what to do, how far this week,
+/// one button to log a rep.
+class _DrillCard extends StatelessWidget {
+  final GrowthArea area;
+  final Drill drill;
+  final VoidCallback onRep;
+  const _DrillCard(
+      {required this.area, required this.drill, required this.onRep});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final done = system.drillRepsThisWeek(area, drill, timeNow());
+    const goal = PersonalSystemProvider.repsPerDrill;
+    final next = system.lastNextStep(area);
+    return Container(
+      key: const Key('growth-drill'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+          color: AppColors.accent, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('THIS WEEK\'S DRILL',
+              style: AppText.eyebrow(
+                  color: AppColors.ink.withValues(alpha: 0.75))),
+          const SizedBox(height: 8),
+          Text(drill.title, style: AppText.title(color: AppColors.ink)),
+          const SizedBox(height: 6),
+          Text(drill.how,
+              style:
+                  AppText.body(color: AppColors.ink.withValues(alpha: 0.85))),
+          Text('You\'ll know it worked: ${drill.signal}',
+              style:
+                  AppText.small(color: AppColors.ink.withValues(alpha: 0.75))),
+          if (next != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Last time you said: $next',
+                  style: AppText.small(
+                      color: AppColors.ink.withValues(alpha: 0.85))),
+            ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: '$done of $goal reps this week',
+            child: Row(
+              children: [
+                for (var i = 0; i < goal; i++)
+                  Container(
+                    width: 28,
+                    height: 6,
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                        color: AppColors.ink
+                            .withValues(alpha: i < done ? 1 : 0.35),
+                        borderRadius: BorderRadius.circular(3)),
+                  ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text('${done.clamp(0, 99)} of $goal reps',
+                      style: AppText.small(color: AppColors.ink)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const Key('growth-log-rep'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.ink,
+                foregroundColor: AppColors.accent,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: onRep,
+              child: Text('Log a rep',
+                  style: AppText.heading(color: AppColors.accent)),
+            ),
+          ),
+        ],
       ),
     );
   }
