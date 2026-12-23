@@ -236,7 +236,7 @@ class CheckRow extends StatelessWidget {
                 IconButton(
                   onPressed: onOpen,
                   tooltip: 'Open $title',
-                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                   icon: Icon(Icons.arrow_forward_rounded,
                       size: 18, color: AppColors.grey),
                 ),

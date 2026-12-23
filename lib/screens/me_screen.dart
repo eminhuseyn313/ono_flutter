@@ -56,21 +56,57 @@ class MeScreen extends StatelessWidget {
     final here = meSections.where((m) => m.$1 == s).firstOrNull;
     return OnoPage(
       showBack: here != null,
+      // Me B: who you are becoming, then your name.
       eyebrow: here != null
           ? 'Me'
-          : activeProfile.archetype.trim().isEmpty
-              ? null
-              : activeProfile.archetype,
+          : activeProfile.targetRole.trim().isNotEmpty
+              ? 'Becoming ${activeProfile.targetRole.trim()}'
+              : activeProfile.archetype.trim().isEmpty
+                  ? null
+                  : activeProfile.archetype,
       title: here?.$2 ?? activeProfile.name,
-      subtitle: here != null
-          ? null
-          : [activeProfile.roleLine, activeProfile.organisation]
-              .where((s) => s.trim().isNotEmpty)
-              .join('\n'),
       children: [
         if (s == null) ...[
-        const SizedBox(height: 20),
-        // Me starts with what someone came for: finding the right tool.
+        const SizedBox(height: 18),
+        // Me B: the story so far — weeks held as bars, then what changed,
+        // then the six sections.
+        const _Story(),
+        if (system.whatChanged() case final changed when changed.isNotEmpty) ...[
+          const SectionHeader('What changed'),
+          OnoCard(
+            key: const Key('me-changed'),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: [
+                for (final (i, c) in changed.indexed) ...[
+                  if (i > 0) Divider(height: 1, color: AppColors.divider),
+                  InkWell(
+                    onTap: () => context.push(c.route),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(c.label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppText.body(color: AppColors.white)),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(c.value,
+                              style: AppText.heading(color: AppColors.accent)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        const _Sections(),
+        const SizedBox(height: 16),
         const _SearchBox(),
         const SizedBox(height: 10),
         OnoCard(
@@ -83,96 +119,6 @@ class MeScreen extends StatelessWidget {
             onTap: () => context.push('/ask'),
           ),
         ),
-        const SizedBox(height: 12),
-        // Me A: four numbers in tiles, each a word or two, then where you
-        // are in one line.
-        Builder(builder: (context) {
-          final held = system.heldThisMonth;
-          final tiles = <Widget>[
-            _MeTile(
-                key: const Key('me-streak'),
-                value: '${system.streak}',
-                label: system.bestStreak > system.streak
-                    ? 'day streak · best ${system.bestStreak}'
-                    : 'day streak',
-                onTap: () => context.push('/habits')),
-            _MeTile(
-                key: const Key('me-held'),
-                value: held.counted == 0 ? '—' : '${held.held}/${held.counted}',
-                label: 'days held this month',
-                onTap: () => context.go('/log')),
-            if (system.goalsOnTrack case final g when g.judged > 0)
-              _MeTile(
-                  value: '${g.good} of ${g.judged}',
-                  label: 'goals on track',
-                  onTap: () => context.push('/goals'))
-            else
-              _MeTile(
-                  value: '${system.activeGoals.length}',
-                  label: system.activeGoals.length == 1 ? 'goal' : 'goals',
-                  onTap: () => context.push('/goals')),
-            if (system.sleepLastWeek case final h?)
-              _MeTile(
-                  value: '${h.toStringAsFixed(1)} h',
-                  label: 'sleep, last 7 nights',
-                  onTap: () => context.push('/sleep'))
-            else
-              _MeTile(
-                  value: system.hasStarted ? '${system.programDay}' : '0',
-                  label: 'day of ${system.programDays}',
-                  onTap: () => context.go('/program')),
-            if (system.latestWellbeing case final w?)
-              _MeTile(
-                  value: '${w.score}',
-                  label: 'wellbeing of 100',
-                  onTap: () => context.push('/wellbeing')),
-          ];
-          return Column(
-            key: const Key('me-tiles'),
-            children: [
-              for (var i = 0; i < tiles.length; i += 2) ...[
-                if (i > 0) const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(child: tiles[i]),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 14),
-              ThinBar(
-                  value: system.hasStarted
-                      ? (system.programDay / system.programDays).clamp(0.0, 1.0)
-                      : 0),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                    [
-                      system.programComplete
-                          ? 'Program complete'
-                          : 'Day ${system.hasStarted ? system.programDay : 0} of ${system.programDays} · ${system.phase.name}',
-                      'ends ${shortDate(system.programEnd)}${system.programEnd.year != timeNow().year ? ' ${system.programEnd.year}' : ''}',
-                      if (system.pausedDays > 0) 'paused ${system.pausedDays} d',
-                    ].join(' · '),
-                    style: AppText.small()),
-              ),
-              if (system.latelyLine case final l?) ...[
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(l,
-                      key: const Key('me-lately'),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.small()),
-                ),
-              ],
-            ],
-          );
-        }),
         // History, mornings and patterns appear once there is something
         // to show; on day one they are empty grids.
         if (system.programDay >= 7 || system.daysHeld > 0) ...[
@@ -217,8 +163,6 @@ class MeScreen extends StatelessWidget {
             ),
           ),
         ],
-          const SectionHeader('Your tools'),
-          const _Sections(),
           const _UsedLately(),
         ],
         if (s == 'body') ...[
@@ -1078,6 +1022,15 @@ class MeScreen extends StatelessWidget {
               ),
               const Divider(indent: 66),
               LinkRow(
+                key: const Key('me-usage'),
+                icon: Icons.bar_chart_rounded,
+                color: AppColors.steel,
+                title: 'Share usage counts',
+                subtitle: system.sharesUsage ? 'On · three numbers a week' : 'Off',
+                onTap: () => context.push('/usage'),
+              ),
+              const Divider(indent: 66),
+              LinkRow(
                 icon: Icons.logout_rounded,
                 color: AppColors.danger,
                 title: 'Sign out',
@@ -1437,42 +1390,135 @@ class _Sections extends StatelessWidget {
   const _Sections();
 
   @override
-  Widget build(BuildContext context) => GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.1 ? 2.2 : 2.8,
+  Widget build(BuildContext context) => Wrap(
+        spacing: 8,
+        runSpacing: 8,
         children: [
           for (final m in meSections)
             Semantics(
               button: true,
               label: m.$2,
               excludeSemantics: true,
-              child: OnoCard(
+              child: Material(
                 key: Key('me-open-${m.$1}'),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                onTap: () => context.push('/me/section?id=${m.$1}'),
-                child: Row(
-                  children: [
-                    Icon(m.$3,
-                        size: 20,
-                        color: m.$1 == 'settings' ? AppColors.steel : AppColors.accent),
-                    const SizedBox(width: 10),
-                    Expanded(
+                color: AppColors.cardLight,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(22),
+                  onTap: () => context.push('/me/section?id=${m.$1}'),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                       child: Text(m.$2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.heading()),
+                          style: AppText.small(color: AppColors.white)
+                              .copyWith(fontWeight: FontWeight.w600)),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
         ],
       );
+}
+
+/// Me B: the weeks so far as bars (days held of counted days), how many
+/// of this month's days held, and where you are in one line.
+class _Story extends StatelessWidget {
+  const _Story();
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final weeks = system.weeksHeld(12);
+    final held = system.heldThisMonth;
+    final any = weeks.any((w) => w.counted > 0);
+    final line = [
+      system.programComplete
+          ? 'Program complete'
+          : 'Day ${system.hasStarted ? system.programDay : 0} of ${system.programDays}',
+      if (system.streak > 0) '${system.streak}-day streak',
+      if (system.pausedDays > 0) 'paused ${system.pausedDays} d',
+    ].join(' · ');
+    return Column(
+      key: const Key('me-tiles'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        OnoCard(
+          key: const Key('me-held'),
+          color: AppColors.navy,
+          onTap: () => context.go('/log'),
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          child: Semantics(
+            label: any
+                ? 'Last ${weeks.length} weeks: ${weeks.map((w) => '${w.held} of ${w.counted}').join(', ')} days held'
+                : 'No days counted yet',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 90,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final (i, w) in weeks.indexed) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Expanded(
+                          child: FractionallySizedBox(
+                            heightFactor: w.counted == 0
+                                ? 0.06
+                                : (0.12 + 0.88 * w.held / 7).clamp(0.12, 1.0),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: w.counted == 0
+                                    ? AppColors.divider
+                                    : w.held * 2 >= w.counted
+                                        ? AppColors.accent
+                                        : AppColors.accent.withValues(alpha: 0.3),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(weeks.length == 1 ? 'This week' : '${weeks.length} weeks',
+                        style: AppText.small(color: AppColors.white)
+                            .copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                          held.counted == 0
+                              ? 'Nothing held yet'
+                              : '${held.held} of ${held.counted} held this month',
+                          maxLines: 2,
+                          textAlign: TextAlign.end,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.small()),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(line, key: const Key('me-streak'), style: AppText.small()),
+        if (system.latelyLine case final l?)
+          Text(l,
+              key: const Key('me-lately'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small()),
+      ],
+    );
+  }
 }
 
 /// Tools used in the last 30 days, so the ones in use are one tap away.
@@ -1883,32 +1929,4 @@ void _showIphoneHowTo(BuildContext context) {
       ),
     ),
   );
-}
-
-class _MeTile extends StatelessWidget {
-  final String value;
-  final String label;
-  final VoidCallback? onTap;
-  const _MeTile({super.key, required this.value, required this.label, this.onTap});
-
-  @override
-  Widget build(BuildContext context) => OnoCard(
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value, style: AppText.number(size: 26)),
-            ),
-            const SizedBox(height: 2),
-            Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.small()),
-          ],
-        ),
-      );
 }

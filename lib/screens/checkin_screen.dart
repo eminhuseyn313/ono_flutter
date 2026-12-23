@@ -59,10 +59,28 @@ class _CheckinScreenState extends State<CheckinScreen> {
       _pain = c.number('pain')?.toInt() ?? _pain;
       _stiffness = c.number('stiffness')?.toInt() ?? _stiffness;
       _feelings.addAll([for (final f in (c.data['feelings'] as List? ?? const [])) '$f']);
+      _step = 3;
+      _existing = true;
     }
   }
 
-  void _save() {
+  /// Check-in B: one question at a time. Step 0 energy, 1 sleep, 2 mood;
+  /// the third tap saves. Step 3 is the result, with feelings, exact
+  /// sleep and (where the plan asks) shoulders as optional extras.
+  int _step = 0;
+  bool _more = false;
+  // Nothing looks chosen before the first answer, unless today's
+  // check-in is being changed.
+  bool _existing = false;
+
+  static const _sleepChoices = [
+    ('Under 6 h', 5.5),
+    ('6–7 h', 6.5),
+    ('7–8 h', 7.5),
+    ('Over 8 h', 8.5),
+  ];
+
+  void _save({bool leave = false}) {
     final system = context.read<PersonalSystemProvider>();
     final today = dayOnly(timeNow());
     system.saveCheckin(today,
@@ -73,6 +91,7 @@ class _CheckinScreenState extends State<CheckinScreen> {
         stiffness: _stiffness,
         feelings: _feelings);
     HapticFeedback.mediumImpact();
+    if (!leave) return;
     final gym = system.gymDayOn(today);
     toast(
         context,
@@ -84,120 +103,229 @@ class _CheckinScreenState extends State<CheckinScreen> {
     context.canPop() ? context.pop() : context.go('/home');
   }
 
+  void _answer(VoidCallback set) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      set();
+      _step++;
+    });
+    if (_step == 3) _save();
+  }
+
   @override
   Widget build(BuildContext context) {
     final flagged = _pain >= 5 || _stiffness >= 3;
     // Shoulder pain and stiffness: only when the person's plan names
     // shoulder limits.
     final builtIn = context.watch<PersonalSystemProvider>().checksShoulders;
-    return OnoPage(
-      showBack: true,
-      eyebrow: 'Morning check-in · 15 seconds',
-      title: 'How are you, really?',
-      subtitle:
-          'What you did is in your daily list. This is how you were — it decides how hard today should push.',
-      bottomBar: PrimaryButton('Save check-in',
-          icon: Icons.check_rounded, onPressed: _save),
-      children: [
-        _Section(
-          label: 'Energy',
-          child: _Choices(
-            labels: energyLabels,
-            selected: _energy - 1,
-            onSelected: (i) => setState(() => _energy = i + 1),
-          ),
-        ),
-        _Section(
-          label: 'Mood',
-          child: _Choices(
-            labels: moodLabels,
-            selected: _mood + 2,
-            onSelected: (i) => setState(() => _mood = i - 2),
-          ),
-        ),
-        _Section(
-          label: 'Name it (optional, up to two)',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final group in PersonalSystemProvider.feelingWords.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final w in group.value)
-                        FilterChip(
-                          key: Key('feeling-$w'),
-                          label: Text(w),
-                          tooltip: group.key,
-                          selected: _feelings.contains(w),
-                          showCheckmark: false,
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (on) => setState(() {
-                            if (!on) {
-                              _feelings.remove(w);
-                            } else if (_feelings.length < PersonalSystemProvider.maxFeelings) {
-                              _feelings.add(w);
-                            } else {
-                              _feelings
-                                ..removeAt(0)
-                                ..add(w);
-                            }
-                          }),
-                        ),
-                    ],
+    final done = _step >= 3;
+    final questions = [
+      'How\'s your energy?',
+      _sleepFromHealth ? 'Sleep: ${_fmtHours(_sleep)} h, says Apple Health' : 'How long did you sleep?',
+      'And your mood?',
+    ];
+    Widget progress() => Row(
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(
+                child: Container(
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: i <= _step || done ? AppColors.accent : AppColors.divider,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
+              ),
             ],
+          ],
+        );
+    final low = _energy <= 2 || _sleep < 6;
+    return OnoPage(
+      showBack: true,
+      eyebrow: done ? 'Checked in · 3 taps' : '${_step + 1} of 3',
+      title: done ? (low ? 'Go gently today' : 'Ready for today') : 'Morning',
+      bottomBar: done
+          ? PrimaryButton('Done', icon: Icons.check_rounded,
+              onPressed: () => _save(leave: true))
+          : _step > 0
+              ? GhostButton('Back a step',
+                  onPressed: () => setState(() => _step--))
+              : null,
+      children: [
+        const SizedBox(height: 14),
+        Semantics(label: done ? 'Done' : 'Step ${_step + 1} of 3', child: progress()),
+        if (!done) ...[
+          const SizedBox(height: 48),
+          Center(
+            child: Text(questions[_step],
+                key: Key('checkin-q-$_step'),
+                textAlign: TextAlign.center,
+                style: AppText.title()),
           ),
-        ),
-        _Section(
-          label: _sleepFromHealth
-              ? 'Sleep last night · Apple Health'
-              : 'Sleep last night',
-          trailing: '${_fmtHours(_sleep)} h',
-          child: Slider(
-            value: _sleep,
-            min: 0,
-            max: 14,
-            divisions: 28,
-            label: '${_fmtHours(_sleep)} h',
-            onChanged: (v) => setState(() => _sleep = v),
+          const SizedBox(height: 24),
+          if (_step == 0)
+            _Dots(
+              keyPrefix: 'checkin-energy',
+              labels: energyLabels,
+              selected: _existing ? _energy - 1 : -1,
+              ends: ('Empty', 'Full'),
+              onSelected: (i) => _answer(() => _energy = i + 1),
+            )
+          else if (_step == 1)
+            Column(
+              children: [
+                for (final (label, h) in _sleepChoices) ...[
+                  _Option(
+                    key: Key('checkin-sleep-$h'),
+                    label: label,
+                    selected: (_existing || _sleepFromHealth) && (_sleep - h).abs() < 0.5,
+                    onTap: () => _answer(() {
+                      // A night Health measured keeps its exact hours when
+                      // the bucket agrees with it.
+                      if (!(_sleepFromHealth && (_sleep - h).abs() < 0.5)) _sleep = h;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ],
+            )
+          else
+            _Dots(
+              keyPrefix: 'checkin-mood',
+              labels: moodLabels,
+              selected: _existing ? _mood + 2 : -1,
+              ends: ('Low', 'Great'),
+              onSelected: (i) => _answer(() => _mood = i - 2),
+            ),
+        ] else ...[
+          const SizedBox(height: 16),
+          Text(
+              low
+                  ? 'A minimum day is a fair choice. Today can ask for less.'
+                  : 'Today can ask for your full plan.',
+              style: AppText.body()),
+          const SizedBox(height: 16),
+          OnoCard(
+            key: const Key('checkin-summary'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Energy: ${energyLabels[_energy - 1]}', style: AppText.body(color: AppColors.white)),
+                const SizedBox(height: 6),
+                Text('Sleep: ${_fmtHours(_sleep)} h', style: AppText.body(color: AppColors.white)),
+                const SizedBox(height: 6),
+                Text('Mood: ${moodLabels[_mood + 2]}', style: AppText.body(color: AppColors.white)),
+              ],
+            ),
           ),
-        ),
-        if (builtIn) ...[
-        _Section(
-          label: 'Shoulder pain',
-          trailing: '$_pain / 10',
-          child: Slider(
-            value: _pain.toDouble(),
-            max: 10,
-            divisions: 10,
-            label: '$_pain',
-            onChanged: (v) => setState(() => _pain = v.round()),
-          ),
-        ),
-        _Section(
-          label: 'Morning stiffness',
-          child: _Choices(
-            labels: stiffnessLabels,
-            selected: _stiffness,
-            onSelected: (i) => setState(() => _stiffness = i),
-          ),
-        ),
-        const SizedBox(height: 16),
-        OnoCard(
-          accent: flagged ? AppColors.warning : AppColors.body,
-          padding: const EdgeInsets.all(14),
-          child: Text(
-            flagged
-                ? 'Shoulder-sparing day: presses, flyes and pulldowns are swapped for legs and trunk work. Stiffness past 30 minutes most mornings is worth mentioning to your doctor.'
-                : 'Normal training day.',
-            style: AppText.small(color: AppColors.greyLight),
-          ),
-        ),
+          const SizedBox(height: 12),
+          if (!_more && !builtIn)
+            GhostButton('Add feelings or exact sleep (optional)',
+                key: const Key('checkin-more'),
+                onPressed: () => setState(() => _more = true)),
+          if (_more || builtIn) ...[
+            _Section(
+              label: 'Energy',
+              child: _Choices(
+                labels: energyLabels,
+                selected: _energy - 1,
+                onSelected: (i) => setState(() => _energy = i + 1),
+              ),
+            ),
+            _Section(
+              label: 'Mood',
+              child: _Choices(
+                labels: moodLabels,
+                selected: _mood + 2,
+                onSelected: (i) => setState(() => _mood = i - 2),
+              ),
+            ),
+            _Section(
+              label: 'Name it (optional, up to two)',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final group in PersonalSystemProvider.feelingWords.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final w in group.value)
+                            FilterChip(
+                              key: Key('feeling-$w'),
+                              label: Text(w),
+                              tooltip: group.key,
+                              selected: _feelings.contains(w),
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (on) => setState(() {
+                                if (!on) {
+                                  _feelings.remove(w);
+                                } else if (_feelings.length < PersonalSystemProvider.maxFeelings) {
+                                  _feelings.add(w);
+                                } else {
+                                  _feelings
+                                    ..removeAt(0)
+                                    ..add(w);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _Section(
+              label: _sleepFromHealth
+                  ? 'Sleep last night · Apple Health'
+                  : 'Sleep last night',
+              trailing: '${_fmtHours(_sleep)} h',
+              child: Slider(
+                value: _sleep,
+                min: 0,
+                max: 14,
+                divisions: 28,
+                label: '${_fmtHours(_sleep)} h',
+                onChanged: (v) => setState(() => _sleep = v),
+              ),
+            ),
+          ],
+          if (builtIn) ...[
+            _Section(
+              label: 'Shoulder pain',
+              trailing: '$_pain / 10',
+              child: Slider(
+                value: _pain.toDouble(),
+                max: 10,
+                divisions: 10,
+                label: '$_pain',
+                onChanged: (v) => setState(() => _pain = v.round()),
+              ),
+            ),
+            _Section(
+              label: 'Morning stiffness',
+              child: _Choices(
+                labels: stiffnessLabels,
+                selected: _stiffness,
+                onSelected: (i) => setState(() => _stiffness = i),
+              ),
+            ),
+            const SizedBox(height: 16),
+            OnoCard(
+              accent: flagged ? AppColors.warning : AppColors.body,
+              padding: const EdgeInsets.all(14),
+              child: Text(
+                flagged
+                    ? 'Shoulder-sparing day: presses, flyes and pulldowns are swapped for legs and trunk work. Stiffness past 30 minutes most mornings is worth mentioning to your doctor.'
+                    : 'Normal training day.',
+                style: AppText.small(color: AppColors.greyLight),
+              ),
+            ),
+          ],
         ],
       ],
     );
@@ -270,4 +398,95 @@ class _Choices extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Five round choices in a row (1–5), the chosen one filled; the words
+/// at each end say what the scale means. One tap answers.
+class _Dots extends StatelessWidget {
+  final String keyPrefix;
+  final List<String> labels;
+  final int selected;
+  final (String, String) ends;
+  final ValueChanged<int> onSelected;
+  const _Dots(
+      {required this.keyPrefix,
+      required this.labels,
+      required this.selected,
+      required this.ends,
+      required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Semantics(
+                  button: true,
+                  selected: i == selected,
+                  label: labels[i],
+                  excludeSemantics: true,
+                  child: Material(
+                    key: Key('$keyPrefix-${i + 1}'),
+                    color: i == selected ? AppColors.accent : AppColors.card,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => onSelected(i),
+                      child: SizedBox(
+                        width: 56,
+                        height: 56,
+                        child: Center(
+                          child: Text('${i + 1}',
+                              style: AppText.heading(
+                                  color: i == selected ? AppColors.ink : AppColors.white)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(ends.$1, style: AppText.small()),
+              const Spacer(),
+              Text(ends.$2, style: AppText.small()),
+            ],
+          ),
+        ],
+      );
+}
+
+/// A full-width answer: one tap picks it.
+class _Option extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _Option({super.key, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? AppColors.accent : AppColors.card,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: Container(
+              height: 56,
+              width: double.infinity,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Text(label,
+                  style: AppText.heading(
+                      color: selected ? AppColors.ink : AppColors.white)),
+            ),
+          ),
+        ),
+      );
 }

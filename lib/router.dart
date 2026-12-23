@@ -26,6 +26,7 @@ import 'screens/letters_screen.dart';
 import 'screens/library_screen.dart';
 import 'screens/log_screen.dart';
 import 'screens/main_screen.dart';
+import 'screens/usage_screen.dart';
 import 'screens/manifesto_screen.dart';
 import 'screens/me_screen.dart';
 import 'screens/month_screen.dart';
@@ -151,6 +152,7 @@ const appRoutes = [
   '/energy',
   '/start',
   '/privacy',
+  '/usage',
   '/plan-file',
   '/for-you',
   '/plan-more',
@@ -295,6 +297,7 @@ GoRouter createRouter(AuthProvider authProvider,
       _slide('/energy', (_) => const EnergyScreen()),
       _slide('/start', (_) => const PlanBuilderScreen()),
       _slide('/privacy', (_) => const PrivacyScreen()),
+      _slide('/usage', (_) => const UsageScreen()),
       _slide('/plan-file', (_) => const PlanFileScreen()),
       _slide('/ask', (_) => const AskScreen()),
       _slide('/plan-day', (_) => const DayPlanScreen()),

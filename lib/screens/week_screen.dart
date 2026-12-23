@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/emin_system.dart';
+import 'package:go_router/go_router.dart';
 import '../models/personal_system.dart';
 import '../providers/personal_system_provider.dart';
 import '../theme/app_theme.dart';
@@ -23,20 +23,23 @@ class WeekScreen extends StatelessWidget {
     final (done, set) = system.weekOutcomeScore(now);
     return OnoPage(
       showBack: true,
-      eyebrow: system.isBuiltInPerson
-          ? 'Month ${system.programMonth} · ${artifactFor(system.programMonth)}'
-          : 'Month ${system.programMonth}',
-      title: 'This week\'s three',
-      subtitle: system.isBuiltInPerson
-          ? 'Outcomes you control, specific enough to tick. One should move the artifact; daily priorities serve these.'
-          : 'Outcomes you control, specific enough to tick. One should move a goal; daily priorities serve these.',
+      // Week A: the three first, then the days, then something good.
+      eyebrow: 'Week of ${shortDate(week)}',
+      title: 'This week',
       children: [
-        SectionHeader('Week of ${shortDate(week)}',
-            action: set == 0 ? null : '$done/$set done'),
-        _Outcomes(key: ValueKey(dateKey(week)), week: week, tickable: true),
+        const SizedBox(height: 14),
+        _Outcomes(
+            key: ValueKey(dateKey(week)),
+            week: week,
+            tickable: true,
+            label: 'THREE OUTCOMES${set == 0 ? '' : ' · $done/$set'}'),
         if (planNext) ...[
           SectionHeader('Next week · ${shortDate(next)}'),
-          _Outcomes(key: ValueKey(dateKey(next)), week: next, tickable: false),
+          _Outcomes(
+              key: ValueKey(dateKey(next)),
+              week: next,
+              tickable: false,
+              label: 'NEXT WEEK\'S THREE'),
         ],
         const SizedBox(height: 16),
       ],
@@ -44,10 +47,99 @@ class WeekScreen extends StatelessWidget {
   }
 }
 
+/// Monday to Sunday as dots: held (filled), not held (ringed), a day set
+/// aside (soft) and days still ahead (dashed).
+class _WeekDays extends StatelessWidget {
+  final DateTime week;
+  const _WeekDays({required this.week});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final today = system.logicalToday;
+    var held = 0, counted = 0;
+    final cells = <Widget>[];
+    const names = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    for (var i = 0; i < 7; i++) {
+      final d = week.plusDays(i);
+      final future = d.isAfter(today) || d.isBefore(system.programStart);
+      final excused = !future && (system.isExcused(d) || system.isPaused(d));
+      final h = !future && system.isHeld(d);
+      final open = d == today && !h;
+      if (!future && !excused && !open) {
+        counted++;
+        if (h) held++;
+      }
+      final word = future
+          ? 'ahead'
+          : h
+              ? 'held'
+              : excused
+                  ? 'set aside'
+                  : open
+                      ? 'still open'
+                      : 'not held';
+      cells.add(Expanded(
+        child: Semantics(
+          label: '${weekdayName(d.weekday)}: $word',
+          excludeSemantics: true,
+          child: Column(
+            children: [
+              Text(names[i], style: AppText.small()),
+              const SizedBox(height: 6),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: h
+                      ? AppColors.accent
+                      : excused
+                          ? AppColors.navy
+                          : null,
+                  border: h
+                      ? null
+                      : Border.all(
+                          color: future
+                              ? AppColors.divider
+                              : open
+                                  ? AppColors.accent
+                                  : AppColors.faint,
+                          width: future ? 1 : 2),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ));
+    }
+    return OnoCard(
+      key: const Key('week-days'),
+      onTap: () => context.go('/log'),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: cells),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+                counted == 0 ? 'No days counted yet' : '$held of $counted days held',
+                style: AppText.small()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Outcomes extends StatefulWidget {
   final DateTime week;
   final bool tickable;
-  const _Outcomes({super.key, required this.week, required this.tickable});
+  final String label;
+  const _Outcomes(
+      {super.key, required this.week, required this.tickable, required this.label});
 
   @override
   State<_Outcomes> createState() => _OutcomesState();
@@ -84,6 +176,10 @@ class _OutcomesState extends State<_Outcomes> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _card(context, system),
+        if (widget.tickable) ...[
+          const SizedBox(height: 10),
+          _WeekDays(week: widget.week),
+        ],
         const SizedBox(height: 10),
         _forwardCard(system),
         // Not a blank page: what the goal, the growth area and the latest
@@ -161,6 +257,7 @@ class _OutcomesState extends State<_Outcomes> {
           Expanded(
             child: TextField(
               key: Key('forward-${dateKey(widget.week)}'),
+              maxLines: null,
               controller: _forward,
               style: AppText.body(color: AppColors.white),
               onChanged: (v) {
@@ -168,7 +265,7 @@ class _OutcomesState extends State<_Outcomes> {
                 setState(() {});
               },
               decoration: const InputDecoration(
-                  labelText: 'Something to look forward to',
+                  labelText: 'To look forward to',
                   hintText: 'e.g. Friday dinner with a friend',
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -183,9 +280,14 @@ class _OutcomesState extends State<_Outcomes> {
 
   Widget _card(BuildContext context, PersonalSystemProvider system) {
     return OnoCard(
-      padding: const EdgeInsets.fromLTRB(12, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(12, 14, 16, 6),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(widget.label, style: AppText.eyebrow()),
+          ),
           for (var i = 0; i < 3; i++) ...[
             Row(
               children: [
@@ -239,28 +341,50 @@ class _OutcomesState extends State<_Outcomes> {
               ],
             ),
             if (_c[i].text.trim().isNotEmpty && system.activeGoals.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 40, bottom: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final g in system.activeGoals)
-                      ChoiceChip(
-                        visualDensity: VisualDensity.compact,
-                        label: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 200),
-                          child: Text(g.text, overflow: TextOverflow.ellipsis),
-                        ),
-                        selected:
-                            system.weekOutcomeGoal(widget.week, i) == g.id,
-                        showCheckmark: false,
-                        onSelected: (on) => system.setWeekOutcomeGoal(
-                            widget.week, i, on ? g.id : null),
+              if (system.activeGoals
+                      .where((g) => g.id == system.weekOutcomeGoal(widget.week, i))
+                      .firstOrNull
+                  case final g?)
+                // Chosen: one short line; tapping it lets the goal change.
+                Padding(
+                  padding: const EdgeInsets.only(left: 40, bottom: 6),
+                  child: InkWell(
+                    key: Key('week-for-${dateKey(widget.week)}-$i'),
+                    onTap: () => system.setWeekOutcomeGoal(widget.week, i, null),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 32),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('for: ${g.text}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.small(color: AppColors.accent)),
                       ),
-                  ],
+                    ),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(left: 40, bottom: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final g in system.activeGoals)
+                        ChoiceChip(
+                          visualDensity: VisualDensity.compact,
+                          label: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 200),
+                            child: Text(g.text, overflow: TextOverflow.ellipsis),
+                          ),
+                          selected: false,
+                          showCheckmark: false,
+                          onSelected: (on) => system.setWeekOutcomeGoal(
+                              widget.week, i, on ? g.id : null),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
           ],
         ],
       ),

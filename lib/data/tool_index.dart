@@ -219,6 +219,8 @@ const List<ToolEntry> toolIndex = [
       words: ['quarter', 'life wheel', 'review']),
   ToolEntry('Year in review', 'What the year added up to, and one word for the next', '/year', 'Look back',
       words: ['annual', 'new year', 'yearly', 'resolution', 'december']),
+  ToolEntry('Share usage counts', 'Three numbers a week to help improve ONO, off by default', '/usage', 'Look back',
+      words: ['usage', 'analytics', 'improve', 'feedback', 'privacy']),
   ToolEntry('Your data & privacy', 'Where your data lives, export, delete', '/privacy', 'Look back',
       words: ['export', 'delete', 'journal', 'backup']),
 ];

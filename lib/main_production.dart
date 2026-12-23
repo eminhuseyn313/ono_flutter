@@ -15,6 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'services/usage_counts.dart';
+
 import 'app.dart';
 import 'gateways/circle_gateway.dart';
 import 'gateways/supabase_auth_gateway.dart';
@@ -39,6 +41,14 @@ void main() async {
       const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
 
   final client = Supabase.instance.client;
+  // Opt-in usage counts: insert only; a week already sent counts as sent.
+  usageSender = (row) async {
+    try {
+      await client.from('usage_counts').insert(row.toJson());
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+    }
+  };
   runApp(OnoApp(
     authGateway: SupabaseAuthGateway(client,
         webAppUrl: 'https://eminhuseyn313.github.io/ono_flutter/'),

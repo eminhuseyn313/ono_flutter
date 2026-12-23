@@ -168,6 +168,12 @@ class PrivacyScreen extends StatelessWidget {
                   'Birth year and sex',
                   'Only if you add them on Care, to list check-ups worth asking your doctor about. Stored like your other data, never sent to the coach; "Forget these" on Care removes them.'),
               _point(
+                  Icons.bar_chart_rounded,
+                  'Usage counts',
+                  system.sharesUsage
+                      ? 'On (Settings → Share usage counts): once a week, three numbers about the week before — days ONO was opened, days your list was held, weeks since you started — under a random id. No name, email, account, words or health data. Turn it off there any time.'
+                      : 'Off unless you switch it on (Settings → Share usage counts). Then only three numbers a week go, under a random id.'),
+              _point(
                   Icons.send_outlined,
                   'What others see',
                   'Only in a partner pact or circle you started or joined (Partner & circle): the people in it see your first name and, each week, the update you share — days you held your plan, hard days, how many of the week\'s three you did, your commitment and how it went, and a win or a line if you add them. You see it in full before it goes, and nothing goes without you tapping Share. They never see anything else you keep in ONO. Leaving a circle removes your updates; deleting your account removes everything. Progress notes, coach reports, feedback asks and gratitude letters are still copied for you to send yourself.'),

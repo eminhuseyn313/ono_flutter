@@ -21,8 +21,16 @@ Color _paceColor(String? pace) => switch (pace) {
     };
 
 /// The 6–18-month outcomes everything else serves. At most three active.
-class GoalsScreen extends StatelessWidget {
+/// Goals B: a ring per goal, the chosen one's next step under them.
+class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
+
+  @override
+  State<GoalsScreen> createState() => _GoalsScreenState();
+}
+
+class _GoalsScreenState extends State<GoalsScreen> {
+  String? _picked;
 
   @override
   Widget build(BuildContext context) {
@@ -30,12 +38,15 @@ class GoalsScreen extends StatelessWidget {
     final active = system.activeGoals;
     final closed = system.goals.where((g) => !active.contains(g)).toList();
     final full = active.length >= PersonalSystemProvider.maxActiveGoals;
+    final on = system.goalsOnTrack;
+    final g =
+        active.where((x) => x.id == _picked).firstOrNull ?? active.firstOrNull;
     return OnoPage(
       showBack: true,
-      eyebrow: 'Direction',
+      eyebrow: on.judged > 0
+          ? '${on.good} of ${on.judged} on track'
+          : 'Up to three, 6–18 months',
       title: 'Goals',
-      subtitle:
-          'Up to three outcomes for the next 6–18 months. Each one names the obstacle in your way and what you\'ll do when it shows up.',
       children: [
         const SizedBox(height: 14),
         if (active.isEmpty) ...[
@@ -46,18 +57,44 @@ class GoalsScreen extends StatelessWidget {
               icon: Icons.flag_circle_outlined,
               color: AppColors.accent,
               title: 'Become ${activeProfile.targetRole}',
-              subtitle: 'Suggested from your profile — start here or write your own',
+              subtitle:
+                  'Suggested from your profile — start here or write your own',
               onTap: () => context.push(
                   '/goals/edit?title=${Uri.encodeComponent('Become ${activeProfile.targetRole}')}'),
             ),
           ),
           const SizedBox(height: 10),
-        ],
-        for (final g in active)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: GoalTile(goal: g),
+        ] else ...[
+          IntrinsicHeight(
+            child: Row(
+              key: const Key('goals-rings'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, x) in active.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                      child: _GoalRing(
+                          goal: x,
+                          selected: x == g,
+                          onTap: () => setState(() => _picked = x.id))),
+                ],
+                for (var i = active.length; i < 3; i++) ...[
+                  const SizedBox(width: 8),
+                  const Expanded(child: SizedBox.shrink()),
+                ],
+              ],
+            ),
           ),
+          const SizedBox(height: 12),
+          if (g != null) _NextStepCard(goal: g),
+          const SizedBox(height: 12),
+          if (g != null)
+            GhostButton(
+                system.goalIsNumeric(g) ? 'Add a measurement' : 'Open the goal',
+                key: const Key('goals-measure'),
+                onPressed: () => context.push('/goals/view?id=${g.id}')),
+          const SizedBox(height: 10),
+        ],
         PrimaryButton(full ? 'Three active — close one to add' : 'New goal',
             icon: Icons.add_rounded,
             onPressed: full ? null : () => context.push('/goals/edit')),
@@ -73,6 +110,116 @@ class GoalsScreen extends StatelessWidget {
         ],
         const SizedBox(height: 16),
       ],
+    );
+  }
+}
+
+class _GoalRing extends StatelessWidget {
+  final LogEntry goal;
+  final bool selected;
+  final VoidCallback onTap;
+  const _GoalRing(
+      {required this.goal, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final p = system.goalProgress(goal);
+    final pace = system.goalPace(goal);
+    final pct = '${(p * 100).round()}%';
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${goal.text}, $pct${pace == null ? '' : ', $pace'}',
+      excludeSemantics: true,
+      child: Container(
+        key: Key('goal-ring-${goal.id}'),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: selected ? AppColors.accent : AppColors.divider,
+              width: selected ? 2 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+            child: Column(
+              children: [
+                ScoreRing(
+                  progress: p,
+                  size: 64,
+                  stroke: 7,
+                  center: Text(pct,
+                      style: AppText.small(color: AppColors.white)
+                          .copyWith(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 8),
+                Text(goal.text,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.small(color: AppColors.white)
+                        .copyWith(fontWeight: FontWeight.w600)),
+                Text(pace ?? 'no date',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.small(color: _paceColor(pace))),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NextStepCard extends StatelessWidget {
+  final LogEntry goal;
+  const _NextStepCard({required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final next = system.goalNextStep(goal);
+    final deadline = system.goalDeadline(goal);
+    final numeric = system.goalIsNumeric(goal);
+    final unit = goal.str('unit') ?? '';
+    final ms = system.milestonesOf(goal);
+    final detail = [
+      if (numeric)
+        '${_num(goal, system.goalCurrent(goal) ?? goal.number('start')!.toDouble())} of ${_num(goal, goal.number('target')!.toDouble())}${unit.isEmpty ? '' : ' $unit'}'
+      else if (ms.isNotEmpty)
+        '${ms.where((m) => m.done).length} of ${ms.length} milestones',
+      if (deadline != null) 'due ${shortDate(deadline)}',
+    ].join(' · ');
+    final ink = AppColors.ink;
+    return OnoCard(
+      key: const Key('goals-next'),
+      color: AppColors.accent,
+      onTap: () => context.push('/goals/view?id=${goal.id}'),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('NEXT STEP · ${goal.text.toUpperCase()}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.eyebrow(color: ink.withValues(alpha: 0.8))),
+          const SizedBox(height: 6),
+          Text(next ?? 'Name the next step',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.title(color: ink)),
+          if (detail.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(detail,
+                style: AppText.small(color: ink.withValues(alpha: 0.85))),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -139,7 +286,8 @@ class GoalTile extends StatelessWidget {
                 style: AppText.small(color: AppColors.white)),
           ],
           if (compact && system.weekOutcomesFor(goal.id, now) > 0)
-            Text('${system.weekOutcomesFor(goal.id, now)} of this week\'s three serve it',
+            Text(
+                '${system.weekOutcomesFor(goal.id, now)} of this week\'s three serve it',
                 style: AppText.small(color: AppColors.accent)),
         ],
       ),
@@ -174,7 +322,8 @@ class _GoalScreenState extends State<GoalScreen> {
     system.setGoalStatus(g.id, status);
     if (status == 'achieved') {
       HapticFeedback.heavyImpact();
-      toast(context, 'Achieved. Write down what made it happen — it\'s evidence.');
+      toast(context,
+          'Achieved. Write down what made it happen — it\'s evidence.');
     } else {
       toast(context, 'Dropped on purpose. That frees room for what matters.');
     }
@@ -212,7 +361,8 @@ class _GoalScreenState extends State<GoalScreen> {
                   OutlinedButton(
                     onPressed: () {
                       system.setGoalDeadline(g.id, now.plusDays(m * 30));
-                      toast(context, 'New date set. What changes so this one holds?');
+                      toast(context,
+                          'New date set. What changes so this one holds?');
                     },
                     child: Text('$m more month${m == 1 ? '' : 's'}'),
                   ),
@@ -232,10 +382,9 @@ class _GoalScreenState extends State<GoalScreen> {
     final system = context.watch<PersonalSystemProvider>();
     final g = system.goalById(widget.id);
     if (g == null) {
-      return const OnoPage(
-          showBack: true,
-          title: 'Goal not found',
-          children: [EmptyNote('It may have been deleted.', icon: Icons.flag_outlined)]);
+      return const OnoPage(showBack: true, title: 'Goal not found', children: [
+        EmptyNote('It may have been deleted.', icon: Icons.flag_outlined)
+      ]);
     }
     final numeric = system.goalIsNumeric(g);
     final values = system.goalValues(g.id);
@@ -251,7 +400,9 @@ class _GoalScreenState extends State<GoalScreen> {
     String s(String k) => g.str(k) ?? '';
     return OnoPage(
       showBack: true,
-      eyebrow: active ? 'Goal' : (s('status') == 'achieved' ? 'Achieved' : 'Dropped'),
+      eyebrow: active
+          ? 'Goal'
+          : (s('status') == 'achieved' ? 'Achieved' : 'Dropped'),
       title: g.text,
       subtitle: s('why').isEmpty ? null : s('why'),
       children: [
@@ -259,10 +410,12 @@ class _GoalScreenState extends State<GoalScreen> {
         Row(
           children: [
             Expanded(
-                child: StatTile('${(system.goalProgress(g) * 100).round()}', 'done',
+                child: StatTile(
+                    '${(system.goalProgress(g) * 100).round()}', 'done',
                     unit: '%')),
             Expanded(
-                child: StatTile(expected == null ? '–' : '${(expected * 100).round()}',
+                child: StatTile(
+                    expected == null ? '–' : '${(expected * 100).round()}',
                     'of the time used',
                     unit: expected == null ? '' : '%')),
             Expanded(child: StatTile(pace ?? '–', 'pace')),
@@ -313,7 +466,8 @@ class _GoalScreenState extends State<GoalScreen> {
                   controller: _next,
                   style: AppText.body(color: AppColors.white),
                   decoration: const InputDecoration(
-                      hintText: 'The one next thing, small enough for this week'),
+                      hintText:
+                          'The one next thing, small enough for this week'),
                   onSubmitted: (v) => system.setGoalNext(g.id, v),
                 ),
               ),
@@ -325,9 +479,11 @@ class _GoalScreenState extends State<GoalScreen> {
                 onPressed: () {
                   system.setGoalNext(g.id, _next.text);
                   FocusManager.instance.primaryFocus?.unfocus();
-                  toast(context, _next.text.trim().isEmpty
-                      ? 'Cleared.'
-                      : 'Saved. It shows on Today and is offered for the week\'s three.');
+                  toast(
+                      context,
+                      _next.text.trim().isEmpty
+                          ? 'Cleared.'
+                          : 'Saved. It shows on Today and is offered for the week\'s three.');
                 },
               ),
             ],
@@ -348,7 +504,8 @@ class _GoalScreenState extends State<GoalScreen> {
               ),
             )
           else
-            Text('Start ${_num(g, g.number('start')!.toDouble())} · target ${_num(g, g.number('target')!.toDouble())}${unit.isEmpty ? '' : ' $unit'}. Log a measurement to start the line.',
+            Text(
+                'Start ${_num(g, g.number('start')!.toDouble())} · target ${_num(g, g.number('target')!.toDouble())}${unit.isEmpty ? '' : ' $unit'}. Log a measurement to start the line.',
                 style: AppText.small()),
           for (final v in values.reversed.take(5))
             Row(
@@ -362,7 +519,8 @@ class _GoalScreenState extends State<GoalScreen> {
                   IconButton(
                     tooltip: 'Remove this measurement',
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close_rounded, size: 16, color: AppColors.grey),
+                    icon: Icon(Icons.close_rounded,
+                        size: 16, color: AppColors.grey),
                     onPressed: () => system.removeLog(v.id),
                   ),
               ],
@@ -379,7 +537,9 @@ class _GoalScreenState extends State<GoalScreen> {
                         decimal: true, signed: true),
                     style: AppText.number(size: 18),
                     decoration: InputDecoration(
-                        hintText: g.data['clock'] == true ? 'Today\'s time, e.g. 4:12' : 'Today\'s number',
+                        hintText: g.data['clock'] == true
+                            ? 'Today\'s time, e.g. 4:12'
+                            : 'Today\'s number',
                         suffixText: unit.isEmpty ? null : unit),
                   ),
                 ),
@@ -399,7 +559,8 @@ class _GoalScreenState extends State<GoalScreen> {
             ),
           ],
         ] else ...[
-          SectionHeader(measured ? 'Milestones' : 'How will you know it\'s moving?'),
+          SectionHeader(
+              measured ? 'Milestones' : 'How will you know it\'s moving?'),
           if (!measured)
             Text(
                 'Without a milestone or a number ONO can\'t show progress. Add the first milestone below, or use Edit for a number.',
@@ -413,7 +574,9 @@ class _GoalScreenState extends State<GoalScreen> {
                     CheckRow(
                       checked: m.done,
                       title: m.text,
-                      onChanged: active ? (_) => system.toggleMilestone(g.id, i) : (_) {},
+                      onChanged: active
+                          ? (_) => system.toggleMilestone(g.id, i)
+                          : (_) {},
                     ),
                 ],
               ),
@@ -426,7 +589,8 @@ class _GoalScreenState extends State<GoalScreen> {
                     key: const Key('goal-milestone'),
                     controller: _milestone,
                     style: AppText.body(color: AppColors.white),
-                    decoration: const InputDecoration(hintText: 'Add a milestone'),
+                    decoration:
+                        const InputDecoration(hintText: 'Add a milestone'),
                     onSubmitted: (v) {
                       system.addMilestone(g.id, v);
                       _milestone.clear();
@@ -484,7 +648,8 @@ class _GoalScreenState extends State<GoalScreen> {
         _GoalProof(goalId: g.id),
         const SizedBox(height: 18),
         if (active) ...[
-          GhostButton('Edit', icon: Icons.edit_outlined,
+          GhostButton('Edit',
+              icon: Icons.edit_outlined,
               onPressed: () => context.push('/goals/edit?id=${g.id}')),
           const SizedBox(height: 8),
           Row(
@@ -505,11 +670,15 @@ class _GoalScreenState extends State<GoalScreen> {
           ),
         ] else ...[
           if ((g.str('reflection') ?? '').isNotEmpty) ...[
-            SectionHeader(g.str('status') == 'achieved' ? 'What made it happen' : 'What dropping it taught'),
-            Text(g.str('reflection')!, style: AppText.body(color: AppColors.white)),
+            SectionHeader(g.str('status') == 'achieved'
+                ? 'What made it happen'
+                : 'What dropping it taught'),
+            Text(g.str('reflection')!,
+                style: AppText.body(color: AppColors.white)),
             if ((g.str('advice') ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('To someone starting: ${g.str('advice')}', style: AppText.small()),
+              Text('To someone starting: ${g.str('advice')}',
+                  style: AppText.small()),
             ],
           ] else
             _GoalReflection(goal: g),
@@ -553,7 +722,20 @@ class _GoalProofState extends State<_GoalProof> {
       };
 
   static String _day(DateTime d) {
-    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return '${d.day} ${m[d.month - 1]}';
   }
 
@@ -562,14 +744,17 @@ class _GoalProofState extends State<_GoalProof> {
     final system = context.watch<PersonalSystemProvider>();
     final proof = system.goalProof(widget.goalId).reversed.toList();
     // Only the start (and the close): nothing done in between to show.
-    if (proof.every((e) => e.kind == 'start' || e.kind == 'closed')) return const SizedBox.shrink();
+    if (proof.every((e) => e.kind == 'start' || e.kind == 'closed')) {
+      return const SizedBox.shrink();
+    }
     final shown = _all ? proof : proof.take(_shown).toList();
     return Column(
       key: const Key('goal-proof'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader('Proof of progress', action: 'Copy', onAction: () {
-          Clipboard.setData(ClipboardData(text: system.goalProofText(widget.goalId)));
+          Clipboard.setData(
+              ClipboardData(text: system.goalProofText(widget.goalId)));
           toast(context, 'Copied — paste it into a review or a message.');
         }),
         OnoCard(
@@ -584,8 +769,12 @@ class _GoalProofState extends State<_GoalProof> {
                     children: [
                       Icon(_icon(e.kind), size: 16, color: AppColors.accent),
                       const SizedBox(width: 10),
-                      SizedBox(width: 52, child: Text(_day(e.date), style: AppText.small())),
-                      Expanded(child: Text(e.text, style: AppText.body(color: AppColors.white))),
+                      SizedBox(
+                          width: 52,
+                          child: Text(_day(e.date), style: AppText.small())),
+                      Expanded(
+                          child: Text(e.text,
+                              style: AppText.body(color: AppColors.white))),
                     ],
                   ),
                 ),
@@ -641,7 +830,9 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
             ? 0
             : context
                 .read<PersonalSystemProvider>()
-                .milestonesOf(context.read<PersonalSystemProvider>().goalById(widget.id!)!)
+                .milestonesOf(context
+                    .read<PersonalSystemProvider>()
+                    .goalById(widget.id!)!)
                 .length;
     _milestones.addAll(List.generate(
         existing < 3 ? 3 : existing + 1, (_) => TextEditingController()));
@@ -669,20 +860,30 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     }
     _deadline = system.goalDeadline(g);
     _months = null;
-    _areas.addAll([for (final a in (g.data['areas'] as List? ?? const [])) '$a']);
+    _areas
+        .addAll([for (final a in (g.data['areas'] as List? ?? const [])) '$a']);
   }
 
   @override
   void dispose() {
-    for (final c in [_title, _why, _obstacle, _plan, _identity, _unit, _start, _target, ..._milestones]) {
+    for (final c in [
+      _title,
+      _why,
+      _obstacle,
+      _plan,
+      _identity,
+      _unit,
+      _start,
+      _target,
+      ..._milestones
+    ]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  DateTime? get _due => _months == null
-      ? _deadline
-      : dayOnly(timeNow()).plusDays(_months! * 30);
+  DateTime? get _due =>
+      _months == null ? _deadline : dayOnly(timeNow()).plusDays(_months! * 30);
 
   void _save() {
     final system = context.read<PersonalSystemProvider>();
@@ -693,7 +894,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     double? n(TextEditingController c) =>
         PersonalSystemProvider.parseGoalNumber(c.text);
     if (_numeric && (n(_start) == null || n(_target) == null)) {
-      toast(context, 'Enter where you start and the target — or use milestones.');
+      toast(
+          context, 'Enter where you start and the target — or use milestones.');
       return;
     }
     if (!_numeric && _milestones.every((m) => m.text.trim().isEmpty)) {
@@ -712,7 +914,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
       unit: _numeric ? _unit.text : '',
       start: _numeric ? n(_start) : null,
       target: _numeric ? n(_target) : null,
-      clock: _numeric && (_start.text.contains(':') || _target.text.contains(':')),
+      clock:
+          _numeric && (_start.text.contains(':') || _target.text.contains(':')),
       milestones: _numeric ? const [] : [for (final m in _milestones) m.text],
     );
     if (saved == null) {
@@ -760,19 +963,25 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
       title: widget.id == null ? 'What do you want?' : 'Edit goal',
       subtitle:
           'Wish, outcome, obstacle, plan. Naming the obstacle — and what you\'ll do when it shows up — is what makes the wish happen.',
-      bottomBar: PrimaryButton('Save goal', icon: Icons.check_rounded, onPressed: _save),
+      bottomBar: PrimaryButton('Save goal',
+          icon: Icons.check_rounded, onPressed: _save),
       children: [
-        _step('Wish', 'Specific and a little scary. Something you control enough to move.'),
-        _field(_title, 'e.g. Run a marathon under 4 hours', key: const Key('goal-title')),
-        _step('Outcome', 'The best thing about achieving it — why it matters to you.'),
+        _step('Wish',
+            'Specific and a little scary. Something you control enough to move.'),
+        _field(_title, 'e.g. Run a marathon under 4 hours',
+            key: const Key('goal-title')),
+        _step('Outcome',
+            'The best thing about achieving it — why it matters to you.'),
         _field(_why, 'Picture it: what changes when it\'s true?', lines: 2),
         _step('Obstacle', 'What inside you is most likely to get in the way?'),
         _field(_obstacle, 'e.g. I skip training when work runs late', lines: 2),
         _step('Plan', 'If the obstacle shows up, then you will…'),
-        _field(_plan, 'If work runs late, then I run at 6:30 the next morning', lines: 2),
+        _field(_plan, 'If work runs late, then I run at 6:30 the next morning',
+            lines: 2),
         _step('Who you\'re becoming', 'Optional: one line of identity.'),
         _field(_identity, 'I am someone who…'),
-        _step('How you\'ll measure it', 'A number if it has one; milestones if it doesn\'t.'),
+        _step('How you\'ll measure it',
+            'A number if it has one; milestones if it doesn\'t.'),
         Row(
           children: [
             ChoiceChip(
@@ -802,7 +1011,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          Text('Lower can be better (85 → 78 kg). Times work as m:ss: 4:30 → 3:59.',
+          Text(
+              'Lower can be better (85 → 78 kg). Times work as m:ss: 4:30 → 3:59.',
               style: AppText.small()),
         ] else ...[
           for (var i = 0; i < _milestones.length; i++)
@@ -841,7 +1051,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
               ),
           ],
         ),
-        _step('Grown through', 'Optional: the growth areas that move this goal.'),
+        _step(
+            'Grown through', 'Optional: the growth areas that move this goal.'),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -851,8 +1062,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
                 label: Text(a.name),
                 selected: _areas.contains(a.id),
                 showCheckmark: false,
-                onSelected: (on) => setState(
-                    () => on ? _areas.add(a.id) : _areas.remove(a.id)),
+                onSelected: (on) =>
+                    setState(() => on ? _areas.add(a.id) : _areas.remove(a.id)),
               ),
           ],
         ),
@@ -863,7 +1074,8 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
               system.deleteGoal(widget.id!);
               context.go('/goals');
             },
-            child: Text('Delete this goal', style: AppText.small(color: AppColors.danger)),
+            child: Text('Delete this goal',
+                style: AppText.small(color: AppColors.danger)),
           ),
         ],
         const SizedBox(height: 16),
@@ -915,18 +1127,23 @@ class _GoalReflectionState extends State<_GoalReflection> {
           minLines: 1,
           maxLines: 3,
           style: AppText.body(color: AppColors.white),
-          decoration: const InputDecoration(hintText: 'What would you tell someone starting it?'),
+          decoration: const InputDecoration(
+              hintText: 'What would you tell someone starting it?'),
         ),
         const SizedBox(height: 10),
         GhostButton('Save', icon: Icons.check_rounded, onPressed: () {
           if (_worked.text.trim().isEmpty) {
-            toast(context, achieved ? 'Write what made it happen first.' : 'Write why you dropped it first.');
+            toast(
+                context,
+                achieved
+                    ? 'Write what made it happen first.'
+                    : 'Write why you dropped it first.');
             return;
           }
-          context
-              .read<PersonalSystemProvider>()
-              .reflectOnGoal(widget.goal.id, whatWorked: _worked.text, advice: _advice.text);
-          toast(context, achieved ? 'Saved — and added to your wins.' : 'Saved.');
+          context.read<PersonalSystemProvider>().reflectOnGoal(widget.goal.id,
+              whatWorked: _worked.text, advice: _advice.text);
+          toast(
+              context, achieved ? 'Saved — and added to your wins.' : 'Saved.');
         }),
       ],
     );

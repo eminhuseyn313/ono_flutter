@@ -24,6 +24,7 @@ import '../services/brief_generator.dart';
 import '../services/calendar_service.dart';
 import '../services/health_service.dart';
 import '../services/reminder_service.dart';
+import '../services/usage_counts.dart';
 import '../services/widget_sync.dart';
 import '../time.dart';
 
@@ -1257,6 +1258,185 @@ class PersonalSystemProvider extends ChangeNotifier {
       if (h) held++;
     }
     return (held: held, counted: counted);
+  }
+
+  /// Held and counted days of each of the last [n] calendar weeks (Monday
+  /// to Sunday), oldest first, from the first tick on (Me B's bars).
+  /// Excused and paused days are left out; today counts only once held.
+  List<({DateTime week, int held, int counted})> weeksHeld(int n) {
+    final first = firstTickDay;
+    final today = logicalToday;
+    final out = <({DateTime week, int held, int counted})>[];
+    final thisWeek = weekStartOf(today);
+    for (var i = n - 1; i >= 0; i--) {
+      final w = thisWeek.minusDays(7 * i);
+      var held = 0, counted = 0;
+      for (var d = w; d.isBefore(w.plusDays(7)) && !d.isAfter(today); d = d.plusDays(1)) {
+        if (first == null || d.isBefore(dayOnly(first))) continue;
+        if (isExcused(d) || isPaused(d)) continue;
+        final h = isHeld(d);
+        if (d == today && !h) continue;
+        counted++;
+        if (h) held++;
+      }
+      out.add((week: w, held: held, counted: counted));
+    }
+    // Weeks before anything was ticked aren't part of the story yet.
+    while (out.length > 1 && out.first.counted == 0) {
+      out.removeAt(0);
+    }
+    return out;
+  }
+
+  /// What has moved since the start, as Me B shows it: goals from their
+  /// start, growth areas from their first rating, books finished and the
+  /// wellbeing score. At most [limit], each a label, a "from → to" value
+  /// and the screen that owns it.
+  List<({String label, String value, String route})> whatChanged({int limit = 4}) {
+    final out = <({String label, String value, String route})>[];
+    for (final g in activeGoals) {
+      if (goalIsNumeric(g)) {
+        final c = goalCurrent(g);
+        final s = g.number('start')?.toDouble();
+        if (c == null || s == null || c == s) continue;
+        final unit = (g.str('unit') ?? '').trim();
+        out.add((
+          label: g.text.trim(),
+          value: '${formatGoalNumber(g, s)} → ${formatGoalNumber(g, c)}${unit.isEmpty ? '' : ' $unit'}',
+          route: '/goals/view?id=${g.id}',
+        ));
+      } else {
+        final ms = milestonesOf(g);
+        final done = ms.where((m) => m.done).length;
+        if (done == 0) continue;
+        out.add((label: g.text.trim(), value: '$done of ${ms.length} steps', route: '/goals/view?id=${g.id}'));
+      }
+    }
+    // Each growth area once: its first start rating to its latest end.
+    final seen = <String>{};
+    final months = [for (final l in logsOf('growth_focus')) l]
+      ..sort((a, b) => a.date.compareTo(b.date));
+    for (final l in months.reversed) {
+      final id = l.str('area');
+      if (id == null || !seen.add(id)) continue;
+      final end = l.number('end')?.toInt();
+      if (end == null) continue;
+      final start = months
+          .where((m) => m.str('area') == id && m.number('start') != null)
+          .map((m) => m.number('start')!.toInt())
+          .firstOrNull;
+      if (start == null) continue;
+      final area = areaById(id);
+      out.add((label: area.name, value: '$start → $end', route: '/growth'));
+    }
+    final books = logsOf('learning')
+        .where((l) => l.str('status') == 'done' && (l.str('kind') ?? 'Book').toLowerCase() == 'book')
+        .length;
+    if (books > 0) {
+      out.add((label: 'Read', value: books == 1 ? '1 book' : '$books books', route: '/learning'));
+    }
+    if (latestWellbeing case final w? when w.change != null) {
+      out.add((label: 'Wellbeing', value: '${w.score - w.change!} → ${w.score}', route: '/wellbeing'));
+    }
+    return out.take(limit).toList();
+  }
+
+  // ── Usage counts (opt-in, off by default) ───────────────────────────
+
+  /// Whether this person shares weekly usage counts.
+  bool get sharesUsage => isDone('usage:on');
+
+  /// The random id the counts go under; null until sharing is switched on.
+  String? get usageId => (_state?.done ?? const <String>{})
+      .where((k) => k.startsWith('usage:id:'))
+      .map((k) => k.substring(9))
+      .firstOrNull;
+
+  void setShareUsage(bool on) {
+    final s = _state;
+    if (s == null) return;
+    final next = Set<String>.from(s.done);
+    if (on) {
+      next.add('usage:on');
+      if (usageId == null) next.add('usage:id:${_newUsageId()}');
+      next.add('usage:open:${dateKey(logicalToday)}');
+    } else {
+      next.remove('usage:on');
+    }
+    _update(s.copyWith(done: next));
+  }
+
+  /// A new random id; earlier weeks stay under the old one.
+  void resetUsageId() {
+    final s = _state;
+    if (s == null) return;
+    final next = {
+      for (final k in s.done)
+        if (!k.startsWith('usage:id:')) k,
+      'usage:id:${_newUsageId()}',
+    };
+    _update(s.copyWith(done: next));
+  }
+
+  static String _newUsageId() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return List.generate(24, (_) => chars[_random.nextInt(chars.length)]).join();
+  }
+
+  /// Records that ONO was opened today — only while sharing is on, and only
+  /// the last three weeks are kept.
+  void noteOpened() {
+    final s = _state;
+    if (s == null || !sharesUsage) return;
+    final today = logicalToday;
+    final key = 'usage:open:${dateKey(today)}';
+    final cutoff = today.minusDays(21);
+    final stale = s.done.where((k) {
+      if (!k.startsWith('usage:open:') && !k.startsWith('usage:sent:')) return false;
+      final d = DateTime.tryParse(k.substring(k.lastIndexOf(':') + 1));
+      return d != null && d.isBefore(cutoff);
+    }).toSet();
+    if (s.done.contains(key) && stale.isEmpty) return;
+    _update(s.copyWith(done: {...s.done.difference(stale), key}));
+  }
+
+  /// What would be sent for the week starting [week] (a Monday).
+  UsageRow usageRowFor(DateTime week) {
+    var opened = 0, held = 0;
+    for (var i = 0; i < 7; i++) {
+      final d = week.plusDays(i);
+      if (isDone('usage:open:${dateKey(d)}')) opened++;
+      if (!d.isAfter(logicalToday) && isHeld(d)) held++;
+    }
+    final weeksIn = hasStarted
+        ? (week.daysSince(weekStartOf(journeyStart)) ~/ 7).clamp(0, 1000)
+        : 0;
+    return UsageRow(
+        anonId: usageId ?? '',
+        week: week,
+        daysOpened: opened,
+        daysHeld: held,
+        weeksIn: weeksIn);
+  }
+
+  /// Sends last week's counts once, when sharing is on and the week had
+  /// a day ONO was opened. Returns whether something was sent.
+  Future<bool> maybeSendUsage() async {
+    final send = usageSender;
+    final id = usageId;
+    if (send == null || !sharesUsage || id == null) return false;
+    final week = weekStartOf(logicalToday).minusDays(7);
+    final key = 'usage:sent:${dateKey(week)}';
+    if (isDone(key)) return false;
+    final row = usageRowFor(week);
+    if (row.daysOpened == 0) return false;
+    try {
+      await send(row);
+    } catch (_) {
+      return false; // tried again on the next open
+    }
+    setDone(key, true);
+    return true;
   }
 
   /// Days held (7+/10) since the program started.

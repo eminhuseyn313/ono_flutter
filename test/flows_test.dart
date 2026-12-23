@@ -215,7 +215,7 @@ void main() {
     system.setPriority(today, 0, 'Send the proposal draft');
     system.setPriority(today, 1, 'Call the bank');
     await _go(tester, '/home');
-    expect(find.byKey(const ValueKey('today-now')), findsOneWidget);
+    await _reach(tester, find.byKey(const ValueKey('today-now')));
     expect(find.descendant(of: find.byKey(const ValueKey('today-now')),
         matching: find.text('Send the proposal draft')), findsOneWidget);
     await _tap(tester, find.byKey(const Key('today-now-done')));
@@ -518,6 +518,9 @@ void main() {
     expect(system.hardDayOn(today), 'minimum');
     // Something else fills today's first priority while Today is open.
     system.setPriority(today, 0, 'Send the two emails');
+    await tester.pump(const Duration(milliseconds: 300));
+    // Back to the top: the next of today's three sits under the list.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 4000));
     await tester.pump(const Duration(milliseconds: 300));
     await _reach(tester, find.text('Send the two emails'));
   });
@@ -1190,14 +1193,18 @@ void main() {
         system.saveProfile(activeProfile.copyWith(name: 'Sam Rivera', firstName: 'Sam'));
       }
       await _go(tester, '/home');
-      expect(find.byKey(const Key('mode-day-off')), findsOneWidget);
       expect(find.textContaining('A day off,'), findsOneWidget);
+      await _reach(tester, find.byKey(const Key('mode-day-off')));
       expect(find.text('6Q prep'), findsNothing);
       await at(DateTime(2026, 11, 3, 11)); // a Tuesday
       await _go(tester, '/profile');
       await _go(tester, '/home');
       await _pumpFor(tester, const Duration(seconds: 61)); // Today's minute tick
-      expect(find.byKey(const Key('mode-day-off')), findsNothing);
+      for (var i = 0; i < 12; i++) {
+        expect(find.byKey(const Key('mode-day-off')), findsNothing);
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -250));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     });
   }
 

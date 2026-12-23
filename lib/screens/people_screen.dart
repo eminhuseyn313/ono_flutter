@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -396,11 +398,74 @@ class _PeopleScreenState extends State<PeopleScreen> {
         .toList();
     return OnoPage(
       showBack: true,
-      eyebrow: 'People',
+      eyebrow: 'Your people',
       title: 'People',
-      subtitle:
-          'Who you want to stay close to, and how often. Tap someone when you\'ve been in touch.',
       children: [
+        // People B: rings of closeness (how often you want to be in
+        // touch), the due ones marked; then two numbers and the most
+        // overdue person, one tap from "in touch".
+        if (people.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _Rings(people: people, onTap: (p) => _sheet(system, p)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                  child: _Count(
+                      key: const Key('people-due-count'),
+                      value: '${system.peopleDue.length}',
+                      label: 'due')),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: _Count(value: '${people.length}', label: 'people')),
+            ],
+          ),
+          if (system.peopleDue.firstOrNull case final d?) ...[
+            const SizedBox(height: 12),
+            OnoCard(
+              key: const Key('people-next'),
+              onTap: () => _sheet(system, d),
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            system.lastContact(d) == null
+                                ? d.text
+                                : '${d.text} · ${system.daysSinceContact(d)} days',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.heading()),
+                        if (system.askAboutOf(d).isNotEmpty)
+                          Text('Ask about ${system.askAboutOf(d)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.small())
+                        else if (system.nextQuestionFor(d) case final q?)
+                          Text(q.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.small()),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('people-in-touch'),
+                    onPressed: () {
+                      system.logTouch(d);
+                      toast(context, 'In touch with ${d.text.split(' ').first}.');
+                    },
+                    style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+                    child: const Text('In touch'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
         if (missing.isNotEmpty) ...[
           const SizedBox(height: 14),
           GhostButton(
@@ -412,7 +477,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
           }),
         ],
         if (people.isNotEmpty) ...[
-          const SectionHeader('Your people'),
+          const SectionHeader('Everyone'),
           OnoCard(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: Column(
@@ -616,5 +681,123 @@ class PeoplePicker extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _Count extends StatelessWidget {
+  final String value;
+  final String label;
+  const _Count({super.key, required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) => OnoCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: AppText.number(size: 24)),
+            Text(label, style: AppText.small()),
+          ],
+        ),
+      );
+}
+
+/// Three rings around "you": weekly people inside, monthly in the middle,
+/// everyone rarer outside. A due person is drawn in the warning colour.
+class _Rings extends StatelessWidget {
+  final List<LogEntry> people;
+  final ValueChanged<LogEntry> onTap;
+  const _Rings({required this.people, required this.onTap});
+
+  static String initials(String name) {
+    final w = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    if (w.isEmpty) return '?';
+    if (w.length == 1) return w.first.substring(0, w.first.length.clamp(0, 2)).toUpperCase();
+    return (w.first[0] + w.last[0]).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    return LayoutBuilder(builder: (context, c) {
+      final size = c.maxWidth.clamp(0.0, 420.0);
+      const dot = 44.0;
+      final radii = [size * 0.17, size * 0.3, size * 0.43];
+      final rings = <List<LogEntry>>[[], [], []];
+      for (final p in people) {
+        final e = system.cadenceOf(p);
+        rings[e <= 7 ? 0 : e <= 31 ? 1 : 2].add(p);
+      }
+      final placed = <Widget>[];
+      for (var r = 0; r < 3; r++) {
+        final fit = (2 * math.pi * radii[r] / (dot + 4)).floor().clamp(1, 99);
+        final list = rings[r].take(fit).toList();
+        for (var i = 0; i < list.length; i++) {
+          final p = list[i];
+          final a = -math.pi / 2 + r * 0.6 + 2 * math.pi * i / list.length;
+          final due = system.daysSinceContact(p) >= system.cadenceOf(p);
+          final color = due ? AppColors.warning : AppColors.accent;
+          placed.add(Positioned(
+            left: size / 2 + radii[r] * math.cos(a) - dot / 2,
+            top: size / 2 + radii[r] * math.sin(a) - dot / 2,
+            child: Semantics(
+              button: true,
+              label: '${p.text}${due ? ', due' : ''}',
+              excludeSemantics: true,
+              child: Material(
+                key: Key('people-ring-${p.id}'),
+                color: AppColors.card,
+                shape: CircleBorder(side: BorderSide(color: color, width: 2)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => onTap(p),
+                  child: SizedBox(
+                    width: dot,
+                    height: dot,
+                    child: Center(
+                      child: Text(initials(p.text),
+                          style: AppText.small(color: color)
+                              .copyWith(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ));
+        }
+      }
+      return OnoCard(
+        key: const Key('people-rings'),
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            children: [
+              for (final r in radii.reversed)
+                Positioned(
+                  left: size / 2 - r,
+                  top: size / 2 - r,
+                  child: Container(
+                    width: r * 2,
+                    height: r * 2,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: r == radii.first ? AppColors.navy : null,
+                      border: Border.all(color: AppColors.divider),
+                    ),
+                  ),
+                ),
+              Center(
+                child: Text('You',
+                    style: AppText.small(color: AppColors.accent)
+                        .copyWith(fontWeight: FontWeight.w700)),
+              ),
+              ...placed,
+            ],
+          ),
+        ),
+      );
+    });
   }
 }
