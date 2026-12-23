@@ -42,5 +42,7 @@ DailyCoachTip coachTipForDay(int programDay) {
           !RegExp(r'\b(Day|Week|Month) ?\d', caseSensitive: false)
               .hasMatch('${t.title} ${t.content}'))
       .toList();
-  return evergreen[(programDay - 1) % evergreen.length];
+  // Every tip names a day: cycle through them all rather than fail.
+  final pool = evergreen.isEmpty ? tips : evergreen;
+  return pool[(programDay - 1).abs() % pool.length];
 }

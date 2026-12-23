@@ -5,11 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ono/data/emin_system.dart';
 import 'package:ono/services/brief_generator.dart';
 import 'package:ono/models/personal_system.dart';
+import 'support/example_plan.dart';
 
 /// ONO is built to become a general app: features read names, roles and
 /// goals from the profile, never from strings in the code. His details
 /// live only in lib/data/.
 void main() {
+  // Tests the example plan's own logic: loaded whatever the run's mode.
+  useExamplePlan();
+
   test('screens, logic and the coach never hard-code one person\'s life', () {
     final banned = RegExp(
         r"\bAli\b|Rustam|Business ID|PASHA|Kapital|Bir Ecosystem|BirBank|Head of Product|Azerbaijan|Baku|\bEmin\b|\bPOs?\b|product owner");

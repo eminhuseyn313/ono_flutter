@@ -13,7 +13,7 @@ ONO is a personal development app. It has no ads, does not sell data and does no
 
 **Where it lives.** On your device. If you sign in, a copy is kept in your private account (Supabase) so it survives a lost phone and appears on your other devices. Only your sign-in can read it.
 
-**Apple Health.** Only if you connect it. ONO reads sleep, heart-rate variability and resting heart rate to fill your morning check-in, and saves weigh-ins you log to Health. Health data is never used for advertising or sold.
+**Apple Health.** Only if you connect it. ONO reads sleep, heart-rate variability and resting heart rate to fill your morning check-in, reads workouts (their kind, length and the app that recorded them) as movement, and saves weigh-ins you log to Health. Health data is never used for advertising or sold.
 
 **Calendar.** Only if you connect it. Meetings are read to plan your day and kept in memory only; they are never saved, exported or synced. ONO adds events to your calendar only when you tap "Put these in my calendar".
 

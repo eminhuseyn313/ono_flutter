@@ -30,6 +30,7 @@ import '../support/fake_health.dart';
 import 'package:ono/services/live_timer.dart';
 import 'package:ono/services/notification_actions.dart';
 import 'package:ono/time.dart';
+import '../support/example_plan.dart';
 
 /// Friday 2 Oct 2026, noon. The program starts Tue 1 Sep → day 32, month 2.
 final _today = DateTime(2026, 10, 2, 12);
@@ -95,6 +96,9 @@ void _hold(PersonalSystemProvider p, DateTime day, [int n = 7]) {
 DateTime _daysAgo(int n) => dayOnly(_today).minusDays(n);
 
 void main() {
+  // Tests the example plan's own logic: loaded whatever the run's mode.
+  useExamplePlan();
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('fresh install is not commissioned', () async {
@@ -598,6 +602,43 @@ void main() {
 
     p.logWeight(81.6);
     expect(fake.weights, [81.6]);
+  });
+
+  test('Apple Health: workouts from any app become movement, once', () async {
+    final today = dayOnly(_today);
+    final yesterday = today.minusDays(1);
+    final fake = FakeHealthService(workouts: {
+      yesterday: [
+        HealthWorkout(
+            id: 'A1', start: yesterday.add(const Duration(hours: 7)), minutes: 52,
+            kind: workoutKind('TRADITIONAL_STRENGTH_TRAINING'), source: 'Paya'),
+        HealthWorkout(
+            id: 'B2', start: yesterday.add(const Duration(hours: 18)), minutes: 30,
+            kind: workoutKind('RUNNING'), vigorous: workoutVigorous('RUNNING'),
+            source: 'Workout'),
+      ],
+    });
+    final p = await _commissioned(health: fake);
+    await p.connectHealth();
+    final moves = p.healthWorkoutsInWeek(yesterday);
+    expect(moves.length, 2);
+    expect(moves.map((l) => l.str('kind')), containsAll(['strength', 'run']));
+    expect(moves.firstWhere((l) => l.str('kind') == 'strength').str('from'), 'Paya');
+    // Strength counts as the day's training session.
+    expect(p.gymDone(yesterday), isTrue);
+    // Read again: not counted twice.
+    await p.syncHealth();
+    expect(p.healthWorkoutsInWeek(yesterday).length, 2);
+    // Deleted here, it stays deleted; undone, it's back.
+    final run = p.healthWorkoutsInWeek(yesterday).firstWhere((l) => l.str('kind') == 'run');
+    p.removeLog(run.id);
+    await p.syncHealth();
+    expect(p.healthWorkoutsInWeek(yesterday).length, 1);
+    p.restoreLog(run);
+    expect(p.healthWorkoutsInWeek(yesterday).length, 2);
+    expect(workoutKind('HIKING'), 'walk');
+    expect(workoutKind('BIKING_STATIONARY'), 'cycle');
+    expect(workoutKind('TENNIS'), 'sport');
   });
 
   test('Apple Health: unavailable build or refusal explains what to do',

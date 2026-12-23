@@ -21,6 +21,31 @@ class Vitals {
   const Vitals({this.hrvMs, this.restingHr});
 }
 
+/// A workout recorded in Apple Health by any app (Paya, the Watch, …).
+class HealthWorkout {
+  /// HealthKit's own id, so a workout is counted once.
+  final String id;
+  final DateTime start;
+  final int minutes;
+
+  /// One of ONO's movement kinds (walk, run, cycle, swim, strength, sport,
+  /// yoga, other).
+  final String kind;
+  final bool vigorous;
+
+  /// The app that recorded it ("Paya", "Workout").
+  final String source;
+
+  const HealthWorkout({
+    required this.id,
+    required this.start,
+    required this.minutes,
+    required this.kind,
+    this.vigorous = false,
+    this.source = '',
+  });
+}
+
 /// One sleep sample: a time range, asleep or just in bed.
 typedef SleepSample = ({DateTime from, DateTime to, bool asleep});
 
@@ -55,6 +80,35 @@ NightSleep? summarizeNight(List<SleepSample> samples) {
   return NightSleep(bedStart: all.first.from, wake: wake, asleepHours: hours);
 }
 
+/// ONO's movement kind for a HealthKit activity type name
+/// (`HealthWorkoutActivityType.name`).
+String workoutKind(String type) {
+  final t = type.toUpperCase();
+  if (t.contains('STRENGTH') || t == 'CROSS_TRAINING' || t == 'CORE_TRAINING' ||
+      t == 'HIGH_INTENSITY_INTERVAL_TRAINING' || t == 'WEIGHTLIFTING') {
+    return 'strength';
+  }
+  if (t.contains('RUNNING')) return 'run';
+  if (t.contains('WALKING') || t == 'HIKING') return 'walk';
+  if (t.contains('BIKING') || t.contains('CYCLING')) return 'cycle';
+  if (t.contains('SWIMMING')) return 'swim';
+  if (t == 'YOGA' || t == 'PILATES' || t == 'FLEXIBILITY' || t == 'MIND_AND_BODY' ||
+      t == 'TAI_CHI' || t == 'BARRE') {
+    return 'yoga';
+  }
+  const sports = ['BALL', 'TENNIS', 'SOCCER', 'BOXING', 'MARTIAL', 'CLIMBING', 'ROWING',
+      'DANCE', 'SKIING', 'SKATING', 'GOLF', 'HOCKEY', 'RUGBY', 'SQUASH', 'BADMINTON', 'PADEL'];
+  if (sports.any(t.contains)) return 'sport';
+  return 'other';
+}
+
+/// Activities that count double toward the week's minutes.
+bool workoutVigorous(String type) {
+  final t = type.toUpperCase();
+  return t.contains('RUNNING') || t == 'HIGH_INTENSITY_INTERVAL_TRAINING' ||
+      t.contains('SWIMMING') || t == 'ROWING' || t.contains('BOXING');
+}
+
 /// Apple Health on iPhone; a no-op everywhere else (web, tests).
 abstract class HealthService {
   bool get isSupported;
@@ -67,6 +121,9 @@ abstract class HealthService {
   Future<NightSleep?> sleepEndingOn(DateTime day);
 
   Future<Vitals> vitalsOn(DateTime day);
+
+  /// Workouts that started on [day].
+  Future<List<HealthWorkout>> workoutsOn(DateTime day);
 
   Future<bool> writeWeight(double kg, DateTime at);
 }
@@ -88,6 +145,8 @@ class NoopHealthService implements HealthService {
   Future<NightSleep?> sleepEndingOn(DateTime day) async => null;
   @override
   Future<Vitals> vitalsOn(DateTime day) async => const Vitals();
+  @override
+  Future<List<HealthWorkout>> workoutsOn(DateTime day) async => const [];
   @override
   Future<bool> writeWeight(double kg, DateTime at) async => false;
 }

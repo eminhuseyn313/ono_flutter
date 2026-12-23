@@ -4,12 +4,16 @@ import 'package:ono/data/emin_system.dart';
 import 'package:ono/gateways/mock_personal_system_gateway.dart';
 import 'package:ono/models/personal_system.dart';
 import 'package:ono/providers/personal_system_provider.dart';
+import 'support/example_plan.dart';
 
 /// Days of 23 and 25 hours (daylight saving) must not shift program days,
 /// month starts or the streak. These only bite in a zone with DST: run
 /// `TZ=Europe/Berlin flutter test test/dst_test.dart` (and America/New_York).
 /// In a zone without DST they still check the calendar arithmetic.
 void main() {
+  // Tests the example plan's own logic: loaded whatever the run's mode.
+  useExamplePlan();
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('calendar days survive daylight saving', () {

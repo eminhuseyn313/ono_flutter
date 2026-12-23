@@ -156,7 +156,7 @@ class PrivacyScreen extends StatelessWidget {
               _point(
                   Icons.favorite_border_rounded,
                   'Health',
-                  'If you connect Apple Health, ONO saves one sleep and one vitals summary per night, the same way as your own logs. Only the week\'s average sleep goes to the weekly coach (below); nothing else from Health leaves your devices.'),
+                  'If you connect Apple Health, ONO saves one sleep and one vitals summary per night and each workout (its kind, minutes and the app that recorded it) as movement, the same way as your own logs. Only the week\'s average sleep and movement totals go to the weekly coach (below); nothing else from Health leaves your devices.'),
               _point(
                   Icons.psychology_outlined,
                   'The weekly coach',

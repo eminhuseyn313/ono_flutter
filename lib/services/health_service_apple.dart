@@ -26,6 +26,7 @@ class AppleHealthService implements HealthService {
     HealthDataType.HEART_RATE_VARIABILITY_SDNN,
     HealthDataType.RESTING_HEART_RATE,
     HealthDataType.WEIGHT,
+    HealthDataType.WORKOUT,
   ];
 
   Future<void> _configure() async {
@@ -106,6 +107,25 @@ class AppleHealthService implements HealthService {
     return Vitals(
         hrvMs: avg(HealthDataType.HEART_RATE_VARIABILITY_SDNN),
         restingHr: avg(HealthDataType.RESTING_HEART_RATE));
+  }
+
+  @override
+  Future<List<HealthWorkout>> workoutsOn(DateTime day) async {
+    final d = DateTime(day.year, day.month, day.day);
+    final points =
+        await _read(const [HealthDataType.WORKOUT], d, DateTime(d.year, d.month, d.day + 1));
+    return [
+      for (final p in points)
+        if (p.value is WorkoutHealthValue && !p.dateFrom.isBefore(d))
+          HealthWorkout(
+            id: p.uuid,
+            start: p.dateFrom,
+            minutes: p.dateTo.difference(p.dateFrom).inMinutes,
+            kind: workoutKind((p.value as WorkoutHealthValue).workoutActivityType.name),
+            vigorous: workoutVigorous((p.value as WorkoutHealthValue).workoutActivityType.name),
+            source: p.sourceName,
+          )
+    ];
   }
 
   @override

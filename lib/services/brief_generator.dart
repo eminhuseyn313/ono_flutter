@@ -452,15 +452,24 @@ class DeviceBriefGenerator implements BriefGenerator {
     }
 
     // Domain brief: next week's rotation + one fact to own.
-    final fact = keyData[input.programWeek % keyData.length];
+    // A plan without key facts (an AI-written one, or none) has no fact to
+    // own; never divide by an empty list.
+    final fact = keyData.isEmpty ? null : keyData[input.programWeek % keyData.length];
     final rotation = domainScanRotation
         .where((d) => d.weekday <= DateTime.friday)
         .map((d) => '${_dayName(d.weekday).substring(0, 3)} ${d.title}')
         .join(' · ');
     final domainBrief = input.builtInPlan
-        ? 'Scan rotation: $rotation.\n\n'
-            'Fact to own this week — ${fact[0]}: ${fact[1]}.\n'
-            'Write one sentence connecting it to ${input.profile.focus} and use it in a meeting.'
+        ? [
+            if (rotation.isNotEmpty) 'Scan rotation: $rotation.',
+            if (fact != null)
+              'Fact to own this week — ${fact[0]}: ${fact[1]}.\n'
+                  'Write one sentence connecting it to ${input.profile.focus} and use it in a meeting.',
+            if (rotation.isEmpty && fact == null)
+              input.growthFocus == null
+                  ? 'Choose one area to grow this month, and practise it twice next week on real situations.'
+                  : 'This week\'s practice: ${input.growthFocus}${input.growthDrill == null ? '' : ' — ${input.growthDrill}'}. Do it twice, write what you noticed, and ask one person what they saw.',
+          ].join('\n\n')
         : input.growthFocus == null
             ? 'Choose one area to grow this month, and practise it twice next week on real situations.'
             : 'This week\'s practice: ${input.growthFocus}${input.growthDrill == null ? '' : ' — ${input.growthDrill}'}. Do it twice, write what you noticed, and ask one person what they saw.';

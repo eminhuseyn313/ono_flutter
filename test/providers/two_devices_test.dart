@@ -8,10 +8,14 @@ import 'package:ono/models/personal_system.dart';
 import 'package:ono/providers/personal_system_provider.dart';
 
 import '../support/fake_cloud.dart';
+import '../support/example_plan.dart';
 
 /// The real sync (gateway + merge + provider) between two devices signed in
 /// to the same account, against an in-memory cloud.
 void main() {
+  // Tests the example plan's own logic: loaded whatever the run's mode.
+  useExamplePlan();
+
   const user = 'u1';
   final today = DateTime(2026, 10, 12, 12);
   late FakeCloud cloud;

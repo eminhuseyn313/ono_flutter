@@ -8,12 +8,20 @@ class FakeHealthService implements HealthService {
   final bool unavailable;
   final List<double> weights = [];
 
+  /// Workouts keyed by the day they started.
+  final Map<DateTime, List<HealthWorkout>> workouts;
+
   FakeHealthService({
     this.nights = const {},
     this.vitals = const Vitals(hrvMs: 52, restingHr: 58),
     this.grant = true,
     this.unavailable = false,
+    this.workouts = const {},
   });
+
+  @override
+  Future<List<HealthWorkout>> workoutsOn(DateTime day) async =>
+      workouts[DateTime(day.year, day.month, day.day)] ?? const [];
 
   @override
   bool get isSupported => true;

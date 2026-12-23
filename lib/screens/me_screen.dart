@@ -1670,7 +1670,7 @@ class _AppleHealth extends StatelessWidget {
             icon: Icons.favorite_outline_rounded,
             color: AppColors.danger,
             title: 'Connect Apple Health',
-            subtitle: 'Sleep fills your check-in; heart rate and weigh-ins sync',
+            subtitle: 'Sleep fills your check-in; workouts, heart rate and weigh-ins sync',
             onTap: () async {
               final err = await system.connectHealth();
               if (context.mounted) {

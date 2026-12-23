@@ -35,7 +35,7 @@ class _MoveScreenState extends State<MoveScreen> {
       eyebrow: 'Movement',
       title: 'Move most days',
       subtitle:
-          'Walks, runs, games, classes — it all counts. The aim: 150 minutes a week and strength work on two days.',
+          'Walks, runs, games, classes — it all counts. The aim: 150 minutes a week and strength work on two days. With Apple Health connected, workouts from any app (Paya, the Watch) come in by themselves.',
       children: [
         const SizedBox(height: 14),
         Row(
@@ -126,7 +126,7 @@ class _MoveScreenState extends State<MoveScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                  '${PersonalSystemProvider.moveKinds[l.str('kind')] ?? l.str('kind')} · ${l.number('minutes')} min${l.data['vigorous'] == true ? ' · vigorous' : ''}',
+                  '${PersonalSystemProvider.moveKinds[l.str('kind')] ?? l.str('kind')} · ${l.number('minutes')} min${l.data['vigorous'] == true ? ' · vigorous' : ''}${l.data['health'] == true ? ' · from ${l.str('from') ?? 'Apple Health'}${l.str('from') == null ? '' : ' via Apple Health'}' : ''}',
                   style: AppText.small(color: AppColors.white)),
             ),
         ],

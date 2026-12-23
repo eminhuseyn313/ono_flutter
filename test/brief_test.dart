@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ono/models/personal_system.dart';
 import 'package:ono/services/brief_generator.dart';
+import 'support/example_plan.dart';
 
 BriefInput _input({
   double avg = 2,
@@ -45,6 +46,9 @@ BriefInput _input({
     );
 
 void main() {
+  // Tests the example plan's own logic: loaded whatever the run's mode.
+  useExamplePlan();
+
   test('a partial first week gets no verdict and no "shrink the list"', () async {
     final b = await DeviceBriefGenerator().generate(_input(daysCounted: 3));
     expect(b.headline, contains('first 3 days'));

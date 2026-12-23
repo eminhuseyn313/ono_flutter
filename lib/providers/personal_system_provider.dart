@@ -2527,12 +2527,13 @@ class PersonalSystemProvider extends ChangeNotifier {
       final ok = await _health.connect();
       if (!ok) {
         return 'Access wasn\'t granted. Open the Health app → Sharing → '
-            'Apps → ONO and allow Sleep, Heart and Weight.';
+            'Apps → ONO and allow Sleep, Heart, Weight and Workouts.';
       }
     } on HealthUnavailable catch (e) {
       return e.message;
     }
     setDone('health:connected', true);
+    setDone('health:asked:workouts', true);
     await syncHealth();
     return null;
   }
@@ -2546,6 +2547,14 @@ class PersonalSystemProvider extends ChangeNotifier {
     if (!healthConnected || _syncingHealth) return;
     _syncingHealth = true;
     try {
+      // Connected before workouts were read: ask Apple once for the new
+      // permission (its own sheet lists only what is new).
+      if (!isDone('health:asked:workouts')) {
+        setDone('health:asked:workouts', true);
+        try {
+          await _health.connect();
+        } catch (_) {}
+      }
       final today = dayOnly(_now);
       for (var i = 0; i < nights; i++) {
         final morning = today.minusDays(i);
@@ -2572,11 +2581,37 @@ class PersonalSystemProvider extends ChangeNotifier {
             if (v.restingHr != null) 'rhr': v.restingHr!.round(),
           });
         }
+        _takeWorkouts(morning, await _health.workoutsOn(morning));
       }
     } finally {
       _syncingHealth = false;
     }
   }
+
+  /// Workouts from Apple Health (Paya, the Watch, any app) become movement,
+  /// once each: the log's id is HealthKit's, so two devices merge it and a
+  /// deleted one stays deleted (`health:off:<id>`). A strength workout on
+  /// or after the start also counts as the day's training session.
+  void _takeWorkouts(DateTime day, List<HealthWorkout> workouts) {
+    for (final w in workouts) {
+      if (w.minutes <= 0 || w.id.isEmpty) continue;
+      final id = 'hw_${w.id}';
+      if (isDone('health:off:$id')) continue;
+      if (_state?.logs.any((l) => l.id == id) ?? true) continue;
+      addLog('move', date: day, id: id, data: {
+        'kind': w.kind,
+        'minutes': w.minutes,
+        'vigorous': w.vigorous,
+        'health': true,
+        if (w.source.trim().isNotEmpty) 'from': w.source.trim(),
+      });
+      if (w.kind == 'strength' && !day.isBefore(programStart)) setCheck(day, _gymId, true);
+    }
+  }
+
+  /// Workouts read from Apple Health this week (logs carry `health`).
+  List<LogEntry> healthWorkoutsInWeek(DateTime anyDay) =>
+      [for (final l in movesInWeek(anyDay)) if (l.data['health'] == true) l];
 
   /// One log of [type] per day; replaced on each sync.
   void _upsertDayLog(String type, DateTime day, Map<String, dynamic> data) {
@@ -2768,6 +2803,8 @@ class PersonalSystemProvider extends ChangeNotifier {
   }
 
   void removeLog(String id) {
+    // A workout from Apple Health, deleted here, isn't read back in.
+    if (id.startsWith('hw_') && _state != null) setDone('health:off:$id', true);
     final s = _state;
     if (s == null) return;
     _update(s.copyWith(logs: s.logs.where((l) => l.id != id).toList()));
@@ -2777,7 +2814,9 @@ class PersonalSystemProvider extends ChangeNotifier {
   void restoreLog(LogEntry entry) {
     final s = _state;
     if (s == null || s.logs.any((l) => l.id == entry.id)) return;
-    _update(s.copyWith(logs: [...s.logs, entry]));
+    if (entry.id.startsWith('hw_')) setDone('health:off:${entry.id}', false);
+    final now = _state ?? s;
+    _update(now.copyWith(logs: [...now.logs, entry]));
   }
 
   /// Changes an entry's text, keeping its day, time and data.

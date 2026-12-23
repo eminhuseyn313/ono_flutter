@@ -19,6 +19,7 @@ import 'package:ono/services/reminder_service.dart';
 import 'package:ono/time.dart';
 
 import 'support/fake_health.dart';
+import 'support/example_plan.dart';
 
 /// Today, the week, the Sunday report and the rest change with the day and
 /// the hour. Render them at moments that have broken apps before: a Sunday
@@ -83,6 +84,11 @@ void main() {
         final shift = timeShift;
         timeShift = Duration.zero;
         addTearDown(() => timeShift = shift);
+        // With no plan loaded (ONO_NO_PLAN=1) the built-in cases use the
+        // example plan; a plan given with ONO_PLAN_FILE stays.
+        final plan = fallbackPlan;
+        if (builtIn && plan == null) fallbackPlan = loadExamplePlan();
+        addTearDown(() => fallbackPlan = plan);
         final outer = clock;
         final start = outer.now();
         return withClock(Clock(() => m.value.add(outer.now().difference(start))),
@@ -132,6 +138,13 @@ void main() {
                 focus: '',
                 keyPeople: const [],
                 coachContext: ''));
+          }
+          // With no plan, someone else starts with no list: give them three,
+          // as the plan builder would.
+          if (system.dailyItems.isEmpty) {
+            system.addDailyItem('Walk after lunch', lane: 'body', when: 'midday');
+            system.addDailyItem('Read ten pages', lane: 'mind', when: 'evening');
+            system.addDailyItem('Write tomorrow\'s three', lane: 'skill', when: 'evening');
           }
           // A little history, so the week and the month have something in them.
           final items = system.dailyItems;
