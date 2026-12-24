@@ -155,10 +155,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: RefreshIndicator(
+      body: TopScrim(
+        builder: (heroKey) => RefreshIndicator(
           color: AppColors.accent,
           backgroundColor: AppColors.card,
           onRefresh: () async {
@@ -171,7 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: EdgeInsets.only(bottom: bottom + 110),
             children: [
               // Look A: the forest block — the day, the ring and the chips.
-              ForestBlock(
+              KeyedSubtree(
+               key: heroKey,
+               child: ForestBlock(
                 key: const Key('today-forest'),
                 children: [
                   _Header(
@@ -202,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     chips: true,
                   ),
                 ],
-              ),
+              )),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                     AppSpace.gutter, 16, AppSpace.gutter, 0),
@@ -734,8 +734,18 @@ class _DialCenter extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label?.eyebrow ?? 'NOW · SINCE ${block.timeLabel}',
-            style: AppText.eyebrow(color: AppColors.accent)),
+        // The top line is the widest point near the arc: keep it narrow.
+        LayoutBuilder(
+          builder: (_, c) => ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: c.maxWidth * 0.7),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label?.eyebrow ?? 'NOW · SINCE ${block.timeLabel}',
+                  maxLines: 1,
+                  style: AppText.eyebrow(color: AppColors.accent)),
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
         Text(label?.title ?? block.title,
             textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.heading()),

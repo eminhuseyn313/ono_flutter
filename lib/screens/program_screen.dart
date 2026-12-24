@@ -170,7 +170,7 @@ class _Journey extends StatelessWidget {
                               child: Text(pace,
                                   style: AppText.small(
                                       color: const {'behind', 'past due'}.contains(pace)
-                                          ? AppColors.danger
+                                          ? AppColors.warning
                                           : AppColors.accent)),
                             ),
                         ],

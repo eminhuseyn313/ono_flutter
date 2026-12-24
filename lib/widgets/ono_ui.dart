@@ -697,11 +697,10 @@ class OnoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
-    final list = hero != null
-        ? ListView(
+    Widget heroList(GlobalKey heroKey) => ListView(
             padding: EdgeInsets.only(bottom: bottomBar != null ? 24 : bottom + 110),
             children: [
-              hero!,
+              KeyedSubtree(key: heroKey, child: hero!),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
                 child: Column(
@@ -710,8 +709,16 @@ class OnoPage extends StatelessWidget {
                 ),
               ),
             ],
-          )
-        : ListView(
+          );
+    Widget wrap(Widget list) => onRefresh == null
+        ? list
+        : RefreshIndicator(
+            color: AppColors.accent,
+            backgroundColor: AppColors.card,
+            onRefresh: onRefresh!,
+            child: list,
+          );
+    final list = ListView(
       padding: EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter,
           bottomBar != null ? 24 : bottom + 110),
       children: [
@@ -749,18 +756,9 @@ class OnoPage extends StatelessWidget {
               ),
               child: bottomBar,
             ),
-      body: SafeArea(
-        top: hero == null,
-        bottom: false,
-        child: onRefresh == null
-            ? list
-            : RefreshIndicator(
-                color: AppColors.accent,
-                backgroundColor: AppColors.card,
-                onRefresh: onRefresh!,
-                child: list,
-              ),
-      ),
+      body: hero != null
+          ? TopScrim(builder: (key) => wrap(heroList(key)))
+          : SafeArea(bottom: false, child: wrap(list)),
     );
   }
 }
@@ -1051,8 +1049,11 @@ class ForestBlock extends StatelessWidget {
       required this.children,
       this.align = CrossAxisAlignment.stretch});
 
+  // Light clock and battery on the deep green, whatever the appearance.
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Container(
         padding: EdgeInsets.fromLTRB(AppSpace.gutter,
             MediaQuery.paddingOf(context).top + 12, AppSpace.gutter, 20),
         decoration: BoxDecoration(
@@ -1061,5 +1062,62 @@ class ForestBlock extends StatelessWidget {
               const BorderRadius.vertical(bottom: Radius.circular(30)),
         ),
         child: Column(crossAxisAlignment: align, children: children),
-      );
+      ));
+}
+
+/// A page whose content can scroll under the status bar (Today and Me,
+/// whose forest block runs to the top): once the block has scrolled away,
+/// a solid strip in the page colour sits under the clock so no text runs
+/// beneath it. [builder] gets the key to put on the hero, which decides
+/// when the strip appears.
+class TopScrim extends StatefulWidget {
+  final Widget Function(GlobalKey heroKey) builder;
+  const TopScrim({super.key, required this.builder});
+
+  @override
+  State<TopScrim> createState() => _TopScrimState();
+}
+
+class _TopScrimState extends State<TopScrim> {
+  final _heroKey = GlobalKey();
+  bool _shown = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical || n.depth != 0) return false;
+    final top = MediaQuery.paddingOf(context).top;
+    final box = _heroKey.currentContext?.findRenderObject() as RenderBox?;
+    final hero = box != null && box.hasSize ? box.size.height : 0.0;
+    final shown = n.metrics.pixels > hero - top - 1;
+    if (shown != _shown) setState(() => _shown = shown);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Stack(
+      children: [
+        NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.builder(_heroKey),
+        ),
+        if (_shown && top > 0)
+          Positioned(
+            key: const Key('top-scrim'),
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: AppColors.dark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark,
+              child: IgnorePointer(
+                child: ColoredBox(color: AppColors.background),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

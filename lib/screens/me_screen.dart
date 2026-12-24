@@ -1697,7 +1697,10 @@ class _Mornings extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text('Last ${week.length} ${week.length == 1 ? 'check-in' : 'check-ins'}',
+          Text(
+              week.length == 1
+                  ? 'From your last check-in'
+                  : 'Average of your last ${week.length} check-ins',
               style: AppText.small().copyWith(fontSize: 11.5)),
           if (system.feelingsNamed().isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -1718,6 +1721,9 @@ class _Mornings extends StatelessWidget {
               color: AppColors.warning,
               height: 110,
               unit: '/10',
+              minY: 0,
+              maxY: 10,
+              lastPrefix: 'Latest ',
             ),
           ],
           if (flags >= 3 && system.checksShoulders) ...[

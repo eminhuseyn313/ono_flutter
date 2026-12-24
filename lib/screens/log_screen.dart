@@ -831,9 +831,14 @@ class _EntryRow extends StatelessWidget {
                 '30–60',
                 '60+'
               ][stiff.clamp(0, 4)]} min' : ''}';
+      case 'scan':
+        // Reads on its own: what the scan left behind.
+        final src = e.str('source');
+        final t = e.text.isEmpty ? 'No insight saved' : 'Insight: ${e.text}';
+        return src == null ? t : '$t · $src';
       default:
         final extra = e.str('outcome');
-        final t = e.text.isEmpty ? 'Logged' : e.text;
+        final t = e.text.isEmpty ? 'Done, nothing written' : e.text;
         return extra == null ? t : '$t · $extra';
     }
   }

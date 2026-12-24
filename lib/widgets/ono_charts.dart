@@ -50,13 +50,15 @@ class DayDial extends StatelessWidget {
           child: child,
         ),
         // The centre scales down rather than overflow (small dial, large text).
+        // It stays inside the ring's clear space (the inner track is at
+        // about 0.3 of the size from the centre), so no line sits on an arc.
         child: Center(
           child: SizedBox(
-            width: size * 0.56,
-            height: size * 0.62,
+            width: size * 0.5,
+            height: size * 0.48,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: SizedBox(width: size * 0.56, child: center),
+              child: SizedBox(width: size * 0.5, child: center),
             ),
           ),
         ),
@@ -497,6 +499,14 @@ class TrendLine extends StatelessWidget {
   /// one decimal, e.g. a weight). Money passes thousands separators.
   final String Function(double)? format;
 
+  /// A fixed scale (e.g. 0–10 for a rating) instead of one fitted to the
+  /// values.
+  final double? minY;
+  final double? maxY;
+
+  /// Words before the last value's label, e.g. 'Latest '.
+  final String lastPrefix;
+
   const TrendLine({
     super.key,
     required this.points,
@@ -506,6 +516,9 @@ class TrendLine extends StatelessWidget {
     this.height = 140,
     this.unit = '',
     this.format,
+    this.minY,
+    this.maxY,
+    this.lastPrefix = '',
   });
 
   @override
@@ -517,7 +530,8 @@ class TrendLine extends StatelessWidget {
         height: height,
         width: double.infinity,
         child: CustomPaint(
-          painter: _TrendPainter(points, bandLow, bandHigh, _color, unit, format),
+          painter: _TrendPainter(points, bandLow, bandHigh, _color, unit, format,
+              fixedMin: minY, fixedMax: maxY, lastPrefix: lastPrefix),
         ),
       ),
     );
@@ -547,8 +561,12 @@ class _TrendPainter extends CustomPainter {
   final Color color;
   final String unit;
   final String Function(double)? format;
+  final double? fixedMin;
+  final double? fixedMax;
+  final String lastPrefix;
 
-  _TrendPainter(this.points, this.low, this.high, this.color, this.unit, this.format);
+  _TrendPainter(this.points, this.low, this.high, this.color, this.unit, this.format,
+      {this.fixedMin, this.fixedMax, this.lastPrefix = ''});
 
   /// Grid labels stay short: 28.5k, 1.2M.
   static String _axis(double v) {
@@ -572,6 +590,8 @@ class _TrendPainter extends CustomPainter {
     var minY = lo - pad;
     var maxY = hi + pad;
     if (maxY - minY < 2) maxY = minY + 2;
+    if (fixedMin != null) minY = fixedMin!;
+    if (fixedMax != null) maxY = fixedMax!;
     final x0 = points.first.x.millisecondsSinceEpoch.toDouble();
     var x1 = points.last.x.millisecondsSinceEpoch.toDouble();
     if (x1 == x0) x1 = x0 + 1;
@@ -620,7 +640,7 @@ class _TrendPainter extends CustomPainter {
     }
     final last = points.last;
     tp.text = TextSpan(
-        text: '${format?.call(last.y) ?? last.y.toStringAsFixed(1)}$unit',
+        text: '$lastPrefix${format?.call(last.y) ?? last.y.toStringAsFixed(1)}$unit',
         style: AppText.small(color: AppColors.white)
             .copyWith(fontWeight: FontWeight.w700));
     tp.layout();

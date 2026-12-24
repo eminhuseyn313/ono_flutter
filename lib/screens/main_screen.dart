@@ -50,7 +50,8 @@ class _MainScreenState extends State<MainScreen> {
 
     // Beside the desktop sidebar the tabs are already on screen.
     if (DesktopScope.of(context)) {
-      return Scaffold(backgroundColor: AppColors.background, body: widget.child);
+      return Scaffold(
+          backgroundColor: AppColors.background, body: widget.child);
     }
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -117,7 +118,8 @@ class _FloatingBar extends StatelessWidget {
                   color: glass,
                   borderRadius: BorderRadius.circular(radius),
                   border: Border.all(
-                      color: Colors.white.withValues(alpha: dark ? 0.10 : 0.06)),
+                      color:
+                          Colors.white.withValues(alpha: dark ? 0.10 : 0.06)),
                 ),
                 child: child,
               ),
@@ -125,76 +127,109 @@ class _FloatingBar extends StatelessWidget {
           ),
         );
     final current = _items[currentIndex];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom > 0 ? bottom : 12),
-      child: AnimatedSwitcher(
-        duration: Duration(milliseconds: still ? 0 : 220),
-        switchInCurve: Curves.easeOut,
-        switchOutCurve: Curves.easeIn,
-        layoutBuilder: (cur, prev) => Stack(
-          alignment: Alignment.bottomLeft,
-          children: [...prev, if (cur != null) cur],
+    // A band in the page colour under the bar, so list rows fade out above
+    // it instead of running under the pill.
+    final page = AppColors.background;
+    // It takes no taps: the page beside the mini pill stays usable.
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              key: const Key('tabs-band'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    page.withValues(alpha: 0),
+                    page.withValues(alpha: 0.92),
+                    page
+                  ],
+                  stops: const [0, 0.45, 1],
+                ),
+              ),
+            ),
+          ),
         ),
-        child: mini
-            ? Align(
-                key: const ValueKey('mini'),
-                alignment: Alignment.bottomLeft,
-                heightFactor: 1,
-                child: Semantics(
-                  button: true,
-                  label: '${current.$3}. Show the tabs',
-                  excludeSemantics: true,
-                  child: frosted(
-                    InkWell(
-                      key: const Key('tabs-mini'),
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: onExpand,
-                      child: SizedBox(
-                        height: 48,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(current.$2, size: 20, color: AppColors.lime),
-                              const SizedBox(width: 8),
-                              Text(current.$3,
-                                  style: AppText.small(color: AppColors.lime)
-                                      .copyWith(fontWeight: FontWeight.w700)),
-                            ],
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 18, 16, bottom > 0 ? bottom : 12),
+          child: AnimatedSwitcher(
+            duration: Duration(milliseconds: still ? 0 : 220),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            // Only the incoming bar is laid out: the full bar and the mini
+            // pill never show at once, half-faded over the page.
+            layoutBuilder: (cur, prev) => Stack(
+              alignment: Alignment.bottomLeft,
+              children: [if (cur != null) cur],
+            ),
+            child: mini
+                ? Align(
+                    key: const ValueKey('mini'),
+                    alignment: Alignment.bottomLeft,
+                    heightFactor: 1,
+                    child: Semantics(
+                      button: true,
+                      label: '${current.$3}. Show the tabs',
+                      excludeSemantics: true,
+                      child: frosted(
+                        InkWell(
+                          key: const Key('tabs-mini'),
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: onExpand,
+                          child: SizedBox(
+                            height: 48,
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 18),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(current.$2,
+                                      size: 20, color: AppColors.lime),
+                                  const SizedBox(width: 8),
+                                  Text(current.$3,
+                                      style:
+                                          AppText.small(color: AppColors.lime)
+                                              .copyWith(
+                                                  fontWeight: FontWeight.w700)),
+                                ],
+                              ),
+                            ),
                           ),
+                        ),
+                        24,
+                      ),
+                    ),
+                  )
+                : frosted(
+                    SizedBox(
+                      key: const ValueKey('full'),
+                      height: 62,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Row(
+                          children: [
+                            for (var i = 0; i < _items.length; i++)
+                              Expanded(
+                                child: _NavItem(
+                                  icon: _items[i].$1,
+                                  activeIcon: _items[i].$2,
+                                  label: _items[i].$3,
+                                  isActive: currentIndex == i,
+                                  onTap: () => onTap(i),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
-                    24,
+                    31,
                   ),
-                ),
-              )
-            : frosted(
-                SizedBox(
-                  key: const ValueKey('full'),
-                  height: 62,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _items.length; i++)
-                          Expanded(
-                            child: _NavItem(
-                              icon: _items[i].$1,
-                              activeIcon: _items[i].$2,
-                              label: _items[i].$3,
-                              isActive: currentIndex == i,
-                              onTap: () => onTap(i),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                31,
-              ),
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -229,7 +264,9 @@ class _NavItem extends StatelessWidget {
           child: AnimatedContainer(
             duration: Duration(
                 milliseconds:
-                    (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ? 0 : 200),
+                    (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                        ? 0
+                        : 200),
             height: 48,
             constraints: const BoxConstraints(minWidth: 72),
             padding: const EdgeInsets.symmetric(horizontal: 10),
