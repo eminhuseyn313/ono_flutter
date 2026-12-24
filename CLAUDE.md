@@ -384,7 +384,7 @@ flutter run -t lib/main_production.dart
 ### Physical iPhone & release
 - `Install on my iPhone.command` installs a release build on a plugged-in iPhone. Shared iOS helpers live in `scripts/ios.sh`.
 - `ONO to TestFlight.command` (and `ONO to TestFlight.app`) builds `main_production.dart` with build number = commit count + 100 and uploads with `ios/ExportOptions-TestFlight.plist` (`destination: upload`, team `XYY5Y3F4W5`, Xcode's signed-in account). The app record must exist in App Store Connect once.
-- `Check then TestFlight.command` (and `.app`, Emin's request, 24 Dec 2026): builds the offline app for the simulator (`flutter build ios --simulator --debug`, log `build/ios-check.log`), installs and opens it, asks "Upload to TestFlight now? [y/N]" and only on yes runs `ONO to TestFlight.command` with `ONO_WHICH=1` (iPhone only).
+- `Check then TestFlight.command` (and `.app`, Emin's request, 24 Dec 2026): installs the release build (`main_production.dart`) on the plugged-in iPhone like `Install on my iPhone`, asks "Upload to TestFlight now? [y/N]" and only on yes runs `ONO to TestFlight.command` with `ONO_WHICH=1` (iPhone only).
 - `RELEASE.md` covers TestFlight and the App Store.
 - Bundle ID `com.eminhuseynzade.ono`, iPhone only, team `XYY5Y3F4W5`.
 - The icon is rendered from the Day Dial motif; regenerate every size if it changes.

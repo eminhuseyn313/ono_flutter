@@ -1,33 +1,39 @@
 #!/usr/bin/env bash
-# Double-click: build ONO, open it on a simulated iPhone so you can look at
-# it, then upload to TestFlight only if you say it looks right.
+# Double-click: install ONO on your plugged-in iPhone so you can look at it,
+# then upload to TestFlight only if you say it looks right.
 source "$(dirname "$0")/scripts/common.sh"
 source "$(dirname "$0")/scripts/ios.sh"
 
 need_xcode
 maybe_upgrade_flutter
 
-say "Step 1 of 2: building ONO for a simulated iPhone (a few minutes)…"
-DEVICE=$(booted_iphone)
+say "Looking for your iPhone…"
+DEVICE=$(connected_iphone)
 if [ -z "$DEVICE" ]; then
-  DEVICE=$(xcrun simctl list devices available | grep -E '^\s+iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}' || true)
-  [ -n "$DEVICE" ] || fail "No simulated iPhone is installed. Xcode → Settings → Components: install iOS, then run this again."
-  xcrun simctl boot "$DEVICE" >/dev/null 2>&1 || true
-  xcrun simctl bootstatus "$DEVICE" -b >/dev/null 2>&1 || true
+  cat <<'TXT'
+No iPhone found. Do these, then press Enter:
+  1. Plug the iPhone into the Mac with a cable and unlock it.
+  2. Tap "Trust This Computer" on the iPhone if asked, and enter your passcode.
+  3. iPhone: Settings → Privacy & Security → Developer Mode → On (the phone restarts).
+TXT
+  read -r -p "Press Enter when ready… " _
+  DEVICE=$(connected_iphone)
+  [ -n "$DEVICE" ] || fail "Still no iPhone. Open Xcode → Window → Devices and Simulators; the phone must appear there without warnings."
 fi
-open_simulator "$DEVICE"
+echo "iPhone: $DEVICE"
 
-run_logged build/ios-check.log flutter build ios --simulator --debug -t lib/main.dart \
-  || fail "The check build failed. Send me the error lines above."
-xcrun simctl install "$DEVICE" build/ios/iphonesimulator/Runner.app \
-  || fail "Couldn't install on the simulated iPhone. Send me everything above."
-xcrun simctl launch "$DEVICE" com.eminhuseynzade.ono >/dev/null 2>&1 || true
+ask_capabilities_once
+
+say "Step 1 of 2: installing ONO on your iPhone (5–10 minutes)…"
+run_logged build/ios-install.log flutter run --release -d "$DEVICE" -t lib/main_production.dart --no-resident \
+  || fail "Installing on the iPhone failed. Send me the error lines above (or try \"Install on my iPhone\", which explains signing)."
 
 cat <<'TXT'
 
-ONO is open on the simulated iPhone (offline copy: sign in or start a plan
-to see Today and Me). Look at it, take screenshots if you like (⌘S in the
-simulator saves one to the Desktop).
+ONO is on your iPhone, signed in to the same account as before.
+Open it and look at Today and Me. Take screenshots (side button + volume up).
+If it says "Untrusted Developer": Settings → General → VPN & Device
+Management → your Apple ID → Trust.
 
 TXT
 read -r -p "Step 2 of 2: does it look right? Upload to TestFlight now? [y/N] " OK
