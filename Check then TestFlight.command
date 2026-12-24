@@ -26,6 +26,7 @@ ask_capabilities_once
 
 say "Step 1 of 2: installing ONO on your iPhone (5–10 minutes)…"
 run_logged build/ios-install.log flutter run --release -d "$DEVICE" -t lib/main_production.dart --no-resident \
+  || install_built_app "$DEVICE" \
   || fail "Installing on the iPhone failed. Send me the error lines above (or try \"Install on my iPhone\", which explains signing)."
 
 cat <<'TXT'

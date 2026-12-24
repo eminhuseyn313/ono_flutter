@@ -126,3 +126,26 @@ run_logged() {
   fi
   return "$code"
 }
+
+# When `flutter run` built the app but couldn't put it on the phone, Flutter
+# hides the reason. Install the built app with Apple's own tool instead: it
+# either works, or says exactly why (phone locked, watch app, trust, space).
+install_built_app() {
+  local device=$1 app=build/ios/iphoneos/Runner.app
+  [ -d "$app" ] || return 1
+  echo
+  say "The build is fine. Installing it with Apple's tool instead…"
+  echo "Keep the iPhone unlocked, screen on, until this finishes."
+  if ! xcrun devicectl device install app --device "$device" "$app" 2>&1 | tee -a build/ios-install.log; then
+    return 1
+  fi
+  # devicectl exits 0 on some failures; check its words too.
+  if tail -15 build/ios-install.log | grep -qiE "error|failed"; then
+    return 1
+  fi
+  local id
+  id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist" 2>/dev/null || echo com.eminhuseynzade.ono)
+  xcrun devicectl device process launch --device "$device" "$id" >/dev/null 2>&1 \
+    || echo "Installed. Open ONO on the iPhone yourself (it couldn't be opened from here — fine)."
+  return 0
+}

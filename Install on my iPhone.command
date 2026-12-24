@@ -26,7 +26,8 @@ echo "iPhone: $DEVICE"
 ask_capabilities_once
 
 say "Building a release version and installing it (5–10 minutes the first time)…"
-if ! run_logged build/ios-install.log flutter run --release -d "$DEVICE" -t lib/main_production.dart --no-resident; then
+if ! run_logged build/ios-install.log flutter run --release -d "$DEVICE" -t lib/main_production.dart --no-resident \
+    && ! install_built_app "$DEVICE"; then
   cat <<'EOF'
 
 The build was refused — almost always signing. Fix it once:
