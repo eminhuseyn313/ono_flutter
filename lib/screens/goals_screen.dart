@@ -224,6 +224,43 @@ class _NextStepCard extends StatelessWidget {
   }
 }
 
+/// A goal's state in one soft chip: a goal behind (or past its date)
+/// shows its next step instead of a warning; others show their pace.
+class GoalChip extends StatelessWidget {
+  final LogEntry goal;
+  const GoalChip({super.key, required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final pace = system.goalPace(goal);
+    if (pace == null) return const SizedBox.shrink();
+    final behind = pace == 'behind' || pace == 'past due';
+    final next = system.goalNextStep(goal);
+    final label = behind ? (next == null ? 'name the next step' : 'next: $next') : pace;
+    return Semantics(
+      label: behind ? '$pace, $label' : pace,
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 160),
+        child: Container(
+          key: Key('goal-chip-${goal.id}'),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.limeSoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small(color: AppColors.dark ? AppColors.lime : AppColors.forest)
+                  .copyWith(fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
 /// A goal with its progress bar and pace; tap for detail.
 class GoalTile extends StatelessWidget {
   final LogEntry goal;
@@ -258,10 +295,10 @@ class GoalTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppText.heading()),
               ),
-              if (pace != null)
-                Text(pace,
-                    style: AppText.small(color: _paceColor(pace))
-                        .copyWith(fontWeight: FontWeight.w700)),
+              if (pace != null) ...[
+                const SizedBox(width: 8),
+                GoalChip(goal: goal),
+              ],
             ],
           ),
           const SizedBox(height: 8),

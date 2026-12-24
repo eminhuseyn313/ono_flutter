@@ -311,65 +311,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
+              // 5A: every section below the actions is a tile with its
+              // name and one number; a tap opens the section in full.
               if (system.hasStarted) ...[
-                const SectionHeader('Your day'),
-                Center(
-                  child: GestureDetector(
-                    onTap: () => context.go('/program?tab=1'),
-                    child: DayDial(
-                      now: _now,
-                      size: 200,
-                      schedule: system.scheduleFor(date),
-                      ticks: [
-                        for (final n in system.itemsOn(date))
-                          (lane: n.lane, done: system.isChecked(date, n.id))
-                      ],
-                      center: _DialCenter(
-                          now: _now,
-                          score: system.scoreFor(date),
-                          total: system.itemIdsOn(date).length,
-                          target: system.targetFor(date),
-                          label: system.isBuiltInPerson
-                              ? null
-                              : _nextUp(system, date)),
-                    ),
-                  ),
-                ),
-              ],
-              // Everything that isn't today's next action: one tap away.
-              if (!_yesterday && system.hasStarted) ...[
                 // A new brief stays in view until it has been opened once.
-                if (brief != null &&
-                    !_planOpen(system) &&
+                if (!_yesterday &&
+                    brief != null &&
                     !system.isDone('brief:seen:${brief.id}')) ...[
                   const SizedBox(height: 12),
                   _BriefCard(brief: brief),
                 ],
-                _PlanToggle(now: _now),
-                if (_planOpen(system)) ...[
-                  const _GoalsCard(),
-                  _GrowthCard(now: _now),
-                  _WeekCard(now: _now),
-                  _MeetingsCard(now: _now),
-                  if (brief != null) ...[
-                    const SizedBox(height: 12),
-                    _BriefCard(brief: brief),
-                  ],
-                  const SectionHeader('Today\'s inputs'),
-                  if (system.isBuiltInPerson)
-                    _InputsStrip(date: today, month: system.programMonth)
-                  else
-                    _GeneralInputs(date: today),
-                  if (system.isBuiltInPerson) ...[
-                    const SectionHeader('Body'),
-                    _BodyCard(date: today),
-                  ],
-                  const SectionHeader('Carry this'),
-                  if (system.isBuiltInPerson)
-                    _CoachNote(day: system.programDay)
-                  else
-                    const _QuestionCard(),
-                ],
+                _LaterToday(
+                  next: _yesterday ? null : _planNext(system, _now),
+                  tiles: _sectionTiles(system, date, today, brief),
+                ),
               ],
                   ],
                 ),
@@ -645,7 +600,7 @@ class _DateSwitch extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: onDark
-                ? _ForestChip(
+                ? ForestChip(
                     label: y ? 'Yesterday' : 'Today',
                     selected: yesterday == y,
                     onTap: () => onChanged(y))
@@ -1299,104 +1254,6 @@ class _RestCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-const _planOpenKey = 'today:plan_open';
-const _planFoldedKey = 'today:plan_folded';
-
-/// Open when chosen — and in the first week, until folded once, so the
-/// goal they just wrote isn't hidden.
-bool _planOpen(PersonalSystemProvider system) =>
-    system.isDone(_planOpenKey) ||
-    (system.programDay <= 7 && !system.isDone(_planFoldedKey));
-
-void _togglePlan(PersonalSystemProvider system) {
-  final open = _planOpen(system);
-  system.setDone(_planOpenKey, !open);
-  if (open) system.setDone(_planFoldedKey, true);
-}
-
-/// "Your plan": goals, growth, the week, meetings and inputs, collapsed to
-/// one summary line until opened. Today remembers the choice.
-class _PlanToggle extends StatelessWidget {
-  final DateTime now;
-  const _PlanToggle({required this.now});
-
-  @override
-  Widget build(BuildContext context) {
-    final system = context.watch<PersonalSystemProvider>();
-    final open = _planOpen(system);
-    final (done, set) = system.weekOutcomeScore(now);
-    final meetings = system
-        .meetingsFor(now)
-        .where(PersonalSystemProvider.isRealMeeting)
-        .length;
-    final summary = [
-      if (system.activeGoals.isNotEmpty)
-        '${system.activeGoals.length} goal${system.activeGoals.length == 1 ? '' : 's'}',
-      if (system.focusArea() != null) system.focusArea()!.name,
-      if (system.quarterFocus case final q?) 'quarter: $q',
-      if (set > 0) 'week $done/$set',
-      if (meetings > 0) '$meetings meeting${meetings == 1 ? '' : 's'}',
-    ].join(' · ');
-    // While folded, the one thing the plan asks next stays in view.
-    String? next;
-    if (!open) {
-      final outcomes = system.weekOutcomes(now);
-      for (final (i, o) in outcomes.indexed) {
-        if (o.trim().isNotEmpty && !system.weekOutcomeDone(now, i)) {
-          next = 'Next: $o';
-          break;
-        }
-      }
-      final area = system.focusArea();
-      if (next == null && area != null) {
-        final drill = system.drillFor(area, now);
-        final reps = system.drillRepsThisWeek(area, drill, now);
-        if (reps < PersonalSystemProvider.repsPerDrill) {
-          next = 'Practise ${PersonalSystemProvider.repsPerDrill == 2 ? 'twice' : '${PersonalSystemProvider.repsPerDrill} times'} this week: ${drill.title}${reps == 0 ? '' : ' · $reps done'}';
-        }
-      }
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: OnoCard(
-        key: const Key('plan-toggle'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-        onTap: () => _togglePlan(system),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('YOUR PLAN', style: AppText.eyebrow()),
-                  const SizedBox(height: 2),
-                  Text(
-                      summary.isEmpty
-                          ? 'Goals, growth, the week, inputs'
-                          : summary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.body(color: AppColors.white)),
-                  if (next != null) ...[
-                    const SizedBox(height: 2),
-                    Text(next,
-                        key: const Key('plan-next'),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppText.small(color: AppColors.accent)),
-                  ],
-                ],
-              ),
-            ),
-            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                color: AppColors.grey),
-          ],
-        ),
       ),
     );
   }
@@ -2650,7 +2507,7 @@ class _TodayList extends StatelessWidget {
           onChanged: (_) => system.toggleCheck(date, n.id),
           onOpen: n.route == null ? null : () => context.push(n.route!),
         );
-    Widget chip(int i, String label, Key key) => _ForestChip(
+    Widget chip(int i, String label, Key key) => ForestChip(
         key: key, label: label, selected: tab == i, onTap: () => onTab(i));
 
     final List<Widget> body;
@@ -3397,7 +3254,7 @@ class _TodayRing extends StatelessWidget {
                           size: size * 0.24,
                           color: onDark ? AppColors.onForest : null)),
                 ),
-                Text(held ? 'Held' : '$target holds it',
+                Text(held ? 'held ✓' : '$target of $total holds it',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.small(
@@ -3442,42 +3299,262 @@ class _Pill extends StatelessWidget {
 
 
 /// A chip on the forest block: lime when chosen, white 12% otherwise.
-class _ForestChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _ForestChip(
-      {super.key,
-      required this.label,
-      required this.selected,
-      required this.onTap});
+
+/// While the sections are tiles, the one thing the plan asks next stays in
+/// view: the first open outcome of the week's three, else the week's drill.
+String? _planNext(PersonalSystemProvider system, DateTime now) {
+  for (final (i, o) in system.weekOutcomes(now).indexed) {
+    if (o.trim().isNotEmpty && !system.weekOutcomeDone(now, i)) return 'Next: $o';
+  }
+  final area = system.focusArea();
+  if (area != null) {
+    final drill = system.drillFor(area, now);
+    final reps = system.drillRepsThisWeek(area, drill, now);
+    if (reps < PersonalSystemProvider.repsPerDrill) {
+      return 'Practise ${PersonalSystemProvider.repsPerDrill == 2 ? 'twice' : '${PersonalSystemProvider.repsPerDrill} times'} this week: ${drill.title}${reps == 0 ? '' : ' · $reps done'}';
+    }
+  }
+  return null;
+}
+
+typedef _Tile = ({String id, String name, String value, Widget Function() full});
+
+/// Today's sections as tiles: name, one number, and the section in full.
+List<_Tile> _sectionTiles(PersonalSystemProvider system, DateTime date,
+    DateTime today, WeeklyBrief? brief) {
+  final score = system.scoreFor(date);
+  final total = system.itemIdsOn(date).length;
+  final dial = (
+    id: 'day',
+    name: 'Your day',
+    value: '$score/$total',
+    full: () => _DaySection(date: date),
+  );
+  if (date != today) return [dial];
+  final goals = system.activeGoals;
+  final behind = goals
+      .where((g) => const {'behind', 'past due'}.contains(system.goalPace(g)))
+      .length;
+  final area = system.focusArea();
+  final (done, set) = system.weekOutcomeScore(today);
+  final meetings = system
+      .meetingsFor(today)
+      .where(PersonalSystemProvider.isRealMeeting)
+      .length;
+  final due = system.dueCards(today).length;
+  return [
+    dial,
+    if (goals.isNotEmpty)
+      (
+        id: 'goals',
+        name: 'Goals',
+        value: behind > 0 ? '$behind need a step' : '${goals.length} active',
+        full: () => const _GoalsCard(),
+      ),
+    if (area != null)
+      (
+        id: 'growth',
+        name: 'Growth',
+        value: switch (system.repsIn(area.id, system.programMonth).length) {
+          1 => '1 rep',
+          final n => '$n reps',
+        },
+        full: () => _GrowthCard(now: today),
+      ),
+    (
+      id: 'week',
+      name: 'The week',
+      value: set == 0 ? 'Set three' : '$done/$set',
+      full: () => _WeekCard(now: today),
+    ),
+    (
+      id: 'meetings',
+      name: 'Meetings',
+      value: '$meetings',
+      full: () => _MeetingsCard(now: today),
+    ),
+    if (brief != null)
+      (
+        id: 'brief',
+        name: 'Weekly brief',
+        value: system.isDone('brief:seen:${brief.id}') ? 'Read' : 'New',
+        full: () => _BriefCard(brief: brief),
+      ),
+    (
+      id: 'inputs',
+      name: 'Today\'s inputs',
+      value: due == 0 ? 'Caught up' : '$due due',
+      full: () => system.isBuiltInPerson
+          ? _InputsStrip(date: today, month: system.programMonth)
+          : _GeneralInputs(date: today),
+    ),
+    if (system.isBuiltInPerson)
+      (
+        id: 'body',
+        name: 'Body',
+        value: '${system.proteinFor(today)}/150 g',
+        full: () => _BodyCard(date: today),
+      ),
+    (
+      id: 'carry',
+      name: 'Carry this',
+      value: system.isBuiltInPerson ? 'Note' : 'Question',
+      full: () => system.isBuiltInPerson
+          ? _CoachNote(day: system.programDay)
+          : const _QuestionCard(),
+    ),
+  ];
+}
+
+/// "Later today": the plan's next step, then the sections as a 2-column
+/// grid of tiles.
+class _LaterToday extends StatelessWidget {
+  final String? next;
+  final List<_Tile> tiles;
+  const _LaterToday({required this.next, required this.tiles});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      key: const Key('later-today'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 22),
+        Text('LATER TODAY', style: AppText.eyebrow()),
+        if (next != null) ...[
+          const SizedBox(height: 4),
+          Text(next!,
+              key: const Key('plan-next'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.small(color: AppColors.accentSoft)),
+        ],
+        const SizedBox(height: 10),
+        LayoutBuilder(builder: (context, c) {
+          const gap = 10.0;
+          final w = (c.maxWidth - gap) / 2;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (final t in tiles)
+                SizedBox(
+                  width: w,
+                  child: _SectionTile(tile: t),
+                ),
+            ],
+          );
+        }),
+      ],
+    );
+  }
+}
+
+class _SectionTile extends StatelessWidget {
+  final _Tile tile;
+  const _SectionTile({required this.tile});
 
   @override
   Widget build(BuildContext context) => Semantics(
-        selected: selected,
         button: true,
-        child: Material(
-          color: selected
-              ? AppColors.lime
-              : Colors.white.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(12),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Text(label,
-                    style: AppText.small(
-                            color: selected
-                                ? AppColors.onLime
-                                : AppColors.onForest)
-                        .copyWith(fontWeight: FontWeight.w700)),
-              ),
+        label: '${tile.name}: ${tile.value}. Open',
+        excludeSemantics: true,
+        child: OnoCard(
+          key: Key('tile-${tile.id}'),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          onTap: () => _openSection(context, tile),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tile.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.small()),
+                const SizedBox(height: 4),
+                Text(tile.value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.number(size: 20)),
+              ],
             ),
           ),
         ),
       );
+}
+
+/// A section of Today in full, in a sheet over the tab bar.
+void _openSection(BuildContext context, _Tile tile) {
+  final body = tile.full();
+  showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    backgroundColor: AppColors.background,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (ctx) => ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.88),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          key: Key('section-${tile.id}'),
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(tile.name, style: AppText.title()),
+              const SizedBox(height: 8),
+              body,
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// "Your day": the Day Dial, in full.
+class _DaySection extends StatelessWidget {
+  final DateTime date;
+  const _DaySection({required this.date});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final now = timeNow();
+    return Center(
+      child: GestureDetector(
+        onTap: () => context.go('/program?tab=1'),
+        child: DayDial(
+          now: now,
+          size: 240,
+          schedule: system.scheduleFor(date),
+          ticks: [
+            for (final n in system.itemsOn(date))
+              (lane: n.lane, done: system.isChecked(date, n.id))
+          ],
+          center: _DialCenter(
+              now: now,
+              score: system.scoreFor(date),
+              total: system.itemIdsOn(date).length,
+              target: system.targetFor(date),
+              label: system.isBuiltInPerson ? null : _nextUp(system, date)),
+        ),
+      ),
+    );
+  }
 }

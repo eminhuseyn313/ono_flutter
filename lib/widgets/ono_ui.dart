@@ -1121,3 +1121,135 @@ class _TopScrimState extends State<TopScrim> {
     );
   }
 }
+
+/// An empty box with a dashed outline: a day or week that hasn't come yet
+/// or wasn't counted, drawn as not-yet rather than as a miss.
+class DashedBox extends StatelessWidget {
+  final Color? color;
+  final double radius;
+  const DashedBox({super.key, this.color, this.radius = 3});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _DashedPainter(color ?? AppColors.faint.withValues(alpha: 0.5), radius),
+        child: const SizedBox.expand(),
+      );
+}
+
+class _DashedPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  _DashedPainter(this.color, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, Radius.circular(radius)).deflate(0.5));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 5) {
+        canvas.drawPath(m.extractPath(d, math.min(d + 2.5, m.length)), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPainter old) =>
+      old.color != color || old.radius != radius;
+}
+
+/// A chip on the forest block: lime when chosen, white 12% otherwise.
+class ForestChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  const ForestChip(
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onTap,
+      this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.onLime : AppColors.onForest;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? AppColors.lime : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 16, color: fg),
+                    const SizedBox(width: 6),
+                  ],
+                  Text(label,
+                      style: AppText.small(color: fg)
+                          .copyWith(fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The forest block's heading for a tab page (Program, Log): eyebrow, big
+/// title, then whatever controls belong up there (tabs, filters).
+class ForestHeader extends StatelessWidget {
+  final String eyebrow;
+  final String title;
+  final List<Widget> below;
+  const ForestHeader(
+      {super.key,
+      required this.eyebrow,
+      required this.title,
+      this.below = const []});
+
+  @override
+  Widget build(BuildContext context) => ForestBlock(
+        children: [
+          Text(eyebrow.toUpperCase(),
+              style: AppText.eyebrow(color: AppColors.onForestMuted)),
+          const SizedBox(height: 6),
+          Text(title, style: AppText.display(color: AppColors.onForest)),
+          ...below,
+        ],
+      );
+}
+
+/// A row of chips that scrolls sideways (on the forest block or a page).
+class ChipRow extends StatelessWidget {
+  final List<Widget> chips;
+  const ChipRow({super.key, required this.chips});
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        child: Row(children: [
+          for (var i = 0; i < chips.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            chips[i],
+          ],
+        ]),
+      );
+}

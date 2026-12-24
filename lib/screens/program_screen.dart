@@ -9,6 +9,7 @@ import '../providers/personal_system_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ono_charts.dart';
 import '../widgets/ono_ui.dart';
+import 'goals_screen.dart';
 import '../time.dart';
 
 /// PROGRAM — the 18 months and everything the plan contains.
@@ -36,24 +37,38 @@ class _ProgramScreenState extends State<ProgramScreen> {
       return Scaffold(backgroundColor: AppColors.background);
     }
     final now = timeNow();
+    const tabs = ['Journey', 'Schedule', 'Body', 'Reference'];
     return OnoPage(
-      eyebrow: system.hasStarted
-          ? 'Month ${system.programMonth} of ${system.programMonths} · ${system.phase.name}'
-          : 'Starts ${shortDate(system.programStart)}',
       title: 'Program',
+      // Look A: the forest top, with the tabs as chips inside it.
+      hero: ForestHeader(
+        key: const Key('program-forest'),
+        eyebrow: system.hasStarted
+            ? 'Month ${system.programMonth} of ${system.programMonths} · ${system.phase.name}'
+            : 'Starts ${shortDate(system.programStart)}',
+        title: 'Program',
+        below: [
+          // Schedule, training plan and reference belong to the built-in
+          // plan; someone with their own plan sees the journey.
+          if (system.isBuiltInPerson) ...[
+            const SizedBox(height: 14),
+            ChipRow(chips: [
+              for (final (i, t) in tabs.indexed)
+                ForestChip(
+                  key: Key('program-tab-$i'),
+                  label: t,
+                  selected: _tab == i,
+                  onTap: () => setState(() => _tab = i),
+                ),
+            ]),
+          ],
+        ],
+      ),
       children: [
         const SizedBox(height: 18),
-        // Schedule, training plan and reference belong to the built-in
-        // plan; someone with their own plan sees the journey.
         if (!system.isBuiltInPerson)
           const _Journey()
         else ...[
-          Segmented(
-            labels: const ['Journey', 'Schedule', 'Body', 'Reference'],
-            index: _tab,
-            onChanged: (i) => setState(() => _tab = i),
-          ),
-          const SizedBox(height: 18),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
             child: KeyedSubtree(
@@ -110,7 +125,6 @@ class _Journey extends StatelessWidget {
     final unlocks = unlocksFor(month);
     final openUnlocks =
         unlocks.where((u) => u.doneKey == null || !system.isDone(u.doneKey!));
-    final stats = system.statsForMonth(month);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -164,15 +178,10 @@ class _Journey extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: AppText.body(color: AppColors.white)),
                           ),
-                          if (system.goalPace(g) case final pace?)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8, right: 8),
-                              child: Text(pace,
-                                  style: AppText.small(
-                                      color: const {'behind', 'past due'}.contains(pace)
-                                          ? AppColors.warning
-                                          : AppColors.accent)),
-                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8, right: 8),
+                            child: GoalChip(goal: g),
+                          ),
                         ],
                       ),
                     ),
@@ -205,18 +214,21 @@ class _Journey extends StatelessWidget {
                           system.hasStarted ? '${system.dayOfMonth}' : '0',
                           'day of month $month',
                           unit: '/30')),
+                  // Days held, each number with its period (excused days
+                  // left out, as in the month review).
                   Expanded(
-                      child: StatTile(
-                          // Kept out of 10; shown on the list's own scale.
-                          (stats.daily10Average * system.dailyCount / 10).toStringAsFixed(1),
-                          'Daily avg',
-                          unit: '/${system.dailyCount}')),
-                  // Same count as the month review: excused days left out.
-                  Expanded(
+                      key: const Key('program-month-held'),
                       child: StatTile('${system.monthHeld(month).held}',
-                          'of ${system.monthHeld(month).counted} days held')),
+                          'of ${system.monthHeld(month).counted} days held this month')),
+                  Expanded(
+                      key: const Key('program-phase-held'),
+                      child: StatTile('${system.phaseHeld(phase).held}',
+                          'of ${system.phaseHeld(phase).counted} days held in ${phase.name}')),
                 ],
               ),
+              const SizedBox(height: 6),
+              Text(system.heldRule,
+                  key: const Key('held-rule'), style: AppText.small()),
               const SizedBox(height: 14),
               ThinBar(value: system.dayOfMonth / 30),
             ],
@@ -297,7 +309,7 @@ class _Journey extends StatelessWidget {
                                     style: AppText.body(color: AppColors.white)),
                                 Text(
                                     [
-                                      'held ${system.monthHeld(m).held} of ${system.monthHeld(m).counted}',
+                                      '${system.monthHeld(m).held} of ${system.monthHeld(m).counted} days held',
                                       if ((system.monthReviewFor(m)?.str('lesson') ?? '').trim().isNotEmpty)
                                         '"${system.monthReviewFor(m)!.str('lesson')!.trim()}"',
                                     ].join(' · '),
@@ -822,10 +834,53 @@ class _Body extends StatelessWidget {
         SectionHeader('Bloodwork',
             action: 'Add result',
             onAction: () => context.push('/log?add=blood')),
+        // One step on top (how many are tested, book the rest); the
+        // markers below stay neutral — untested isn't a failure.
+        Container(
+          key: const Key('blood-summary'),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: AppColors.forest,
+            borderRadius: BorderRadius.circular(AppSpace.radius),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('BLOODWORK',
+                  style: AppText.eyebrow(color: AppColors.onForestMuted)),
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text('${bloodDone.length}',
+                      style: AppText.number(size: 30, color: AppColors.onForest)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text('of ${bloodwork.length} tested',
+                        style: AppText.small(color: AppColors.onForestMuted)),
+                  ),
+                ],
+              ),
+              if (bloodDone.length < bloodwork.length) ...[
+                const SizedBox(height: 10),
+                FilledButton(
+                  key: const Key('blood-book'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.lime,
+                    foregroundColor: AppColors.onLime,
+                    minimumSize: const Size(44, 44),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => context.push('/upkeep'),
+                  child: const Text('Book tests'),
+                ),
+              ],
+            ],
+          ),
+        ),
         OnoCard(
-          accent: bloodDone.length == bloodwork.length
-              ? AppColors.body
-              : AppColors.danger,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             children: [
@@ -837,11 +892,14 @@ class _Body extends StatelessWidget {
                       Expanded(child: Text(b, style: AppText.body())),
                       Text(
                           system.latestBlood(b) == null
-                              ? 'not tested'
+                              ? '—'
                               : '${system.latestBlood(b)!.number('value')} ${system.latestBlood(b)!.str('unit') ?? ''} · ${shortDate(system.latestBlood(b)!.date)}',
+                          semanticsLabel: system.latestBlood(b) == null
+                              ? 'not tested yet'
+                              : null,
                           style: AppText.small(
                               color: system.latestBlood(b) == null
-                                  ? AppColors.danger
+                                  ? AppColors.grey
                                   : AppColors.white)),
                     ],
                   ),
@@ -1062,11 +1120,15 @@ class _MonthCardsState extends State<_MonthCards> {
       final String line;
       if (m < month) {
         line = [
-          'Held ${held.held}/${held.counted}',
+          '${held.held} of ${held.counted} days held',
           if (start != null) '$start → ${end ?? '?'}',
         ].join(' · ');
       } else if (m == month) {
-        line = 'Day ${system.dayOfMonth}${area == null ? '' : ' · $reps rep${reps == 1 ? '' : 's'}'}';
+        line = [
+          'Day ${system.dayOfMonth}',
+          '${held.held} of ${held.counted} days held',
+          if (area != null) '$reps rep${reps == 1 ? '' : 's'}',
+        ].join(' · ');
       } else {
         line = 'Pick in ${30 - system.dayOfMonth + 1} days';
       }

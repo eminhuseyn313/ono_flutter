@@ -543,28 +543,44 @@ void main() {
       }
       if (errors.isNotEmpty) failures['/gym/push rest'] = errors.toSet();
 
-      // Today starts calm: "Your plan" collapsed. Opened, it shows the
+      // Today's sections are tiles (5A); the Meetings tile opens the
       // calendar's meetings with six-questions prep for the key one.
       errors.clear();
       try {
-        system.setDone('today:plan_open', false);
         await _go(tester, '/home');
-        final prep = find.text('6 Qs', skipOffstage: false);
-        if (prep.evaluate().isNotEmpty) errors.add('plan should start collapsed');
-        system.setDone('today:plan_open', true);
-        await _pumpFor(tester, const Duration(milliseconds: 500));
-        for (var i = 0; i < 25 && find.text('6 Qs').evaluate().isEmpty; i++) {
+        if (find.text('6 Qs', skipOffstage: false).evaluate().isNotEmpty) {
+          errors.add('meetings should sit behind their tile');
+        }
+        final tile = find.byKey(const Key('tile-meetings'), skipOffstage: false);
+        for (var i = 0; i < 25 && tile.hitTestable().evaluate().isEmpty; i++) {
           await tester.drag(find.byType(ListView).first, const Offset(0, -300));
           await tester.pump(const Duration(milliseconds: 100));
         }
+        await tester.tap(tile.hitTestable());
+        await _pumpFor(tester, const Duration(milliseconds: 600));
         // Key meetings need key people in the profile (a plan has them).
         if (keyPeople.isNotEmpty && find.text('6 Qs').evaluate().isEmpty) {
           errors.add('no meetings card');
         }
-        // The rest of the plan scrolls into view without layout errors.
-        for (var i = 0; i < 15; i++) {
-          await tester.drag(find.byType(ListView).first, const Offset(0, -400));
-          await tester.pump(const Duration(milliseconds: 100));
+        Navigator.of(tester.element(find.byKey(const Key('section-meetings'))),
+                rootNavigator: true)
+            .pop();
+        await _pumpFor(tester, const Duration(milliseconds: 600));
+        // Every tile opens its section without layout errors.
+        for (final t in find.byWidgetPredicate((w) =>
+            w.key is ValueKey<String> &&
+            (w.key as ValueKey<String>).value.startsWith('tile-')).evaluate().toList()) {
+          final key = t.widget.key!;
+          final f = find.byKey(key);
+          await tester.ensureVisible(f);
+          await tester.pump();
+          await tester.tap(f.hitTestable());
+          await _pumpFor(tester, const Duration(milliseconds: 600));
+          final id = (key as ValueKey<String>).value.substring(5);
+          Navigator.of(tester.element(find.byKey(Key('section-$id'))),
+                  rootNavigator: true)
+              .pop();
+          await _pumpFor(tester, const Duration(milliseconds: 600));
         }
       } catch (e) {
         errors.add('$e');

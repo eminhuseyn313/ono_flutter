@@ -199,8 +199,8 @@ void main() {
     await _pumpFor(tester, const Duration(milliseconds: 400));
     expect(find.byKey(const Key('log-day-status')), findsOneWidget);
     await _reach(tester, find.textContaining('Shipped the draft'));
-    for (var i = 0; i < 30 && find.byKey(const Key('log-month-back')).evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 250));
+    for (var i = 0; i < 30 && find.byKey(const Key('log-day-clear')).hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, 250));
       await tester.pump(const Duration(milliseconds: 100));
     }
     await tester.tap(find.byKey(const Key('log-day-clear')));

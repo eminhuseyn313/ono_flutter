@@ -7457,6 +7457,27 @@ class PersonalSystemProvider extends ChangeNotifier {
     return true;
   }
 
+  /// What "held" means, in one line: "Held = 7 of 10 done".
+  String get heldRule => 'Held = $holdTarget of $dailyCount done';
+
+  /// Days held of the days that counted in phase [p] so far (excused days
+  /// left out; today only once it holds).
+  ({int held, int counted}) phaseHeld(Phase p) {
+    final span = phaseDays(p);
+    if (!hasStarted || span.to < span.from) return (held: 0, counted: 0);
+    final from = dateForProgramDay(span.from);
+    final to = dateForProgramDay(span.to);
+    final today = dayOnly(_now);
+    var held = 0, counted = 0;
+    for (var d = from; !d.isAfter(to) && !d.isAfter(today); d = d.plusDays(1)) {
+      if (isExcused(d) || isPaused(d)) continue;
+      if (d == today && !isHeld(d)) continue;
+      counted++;
+      if (isHeld(d)) held++;
+    }
+    return (held: held, counted: counted);
+  }
+
   /// Held days out of the days that counted (excused days left out).
   ({int held, int counted, Map<String, int> hard}) monthHeld(int month) {
     final from = monthStart(month), to = monthStart(month + 1);

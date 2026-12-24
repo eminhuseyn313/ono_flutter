@@ -335,9 +335,55 @@ class _LogScreenState extends State<LogScreen> {
       byDay.putIfAbsent(dateKey(e.date), () => []).add(e);
     }
     return OnoPage(
-      // What the list shows, not the settings and plans behind it.
-      eyebrow: entries.length == 1 ? '1 entry' : '${entries.length} entries',
       title: 'Log',
+      // Look A: the forest top holds the header, the quick adds and the
+      // filters.
+      hero: ForestHeader(
+        key: const Key('log-forest'),
+        // What the list shows, not the settings and plans behind it.
+        eyebrow: entries.length == 1 ? '1 entry' : '${entries.length} entries',
+        title: 'Log',
+        below: [
+          const SizedBox(height: 14),
+          ChipRow(chips: [
+            for (final a in [
+              ('win', Icons.emoji_events_outlined, 'Win'),
+              ('note', Icons.edit_note_rounded, 'Note'),
+              if (!system.isBuiltInPerson)
+                ('move', Icons.directions_walk_rounded, 'Movement'),
+              ('weight', Icons.monitor_weight_outlined, 'Weight'),
+              if (system.isBuiltInPerson)
+                ('protein', Icons.egg_alt_outlined, 'Protein'),
+              if (system.isBuiltInPerson)
+                ('blood', Icons.bloodtype_outlined, 'Bloodwork'),
+            ])
+              ForestChip(
+                key: Key('log-add-${a.$1}'),
+                icon: a.$2,
+                label: a.$3,
+                selected: false,
+                onTap: () => a.$1 == 'move'
+                    ? context.push('/move')
+                    : _openAdd(context, a.$1),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          ChipRow(chips: [
+            for (final f in _filters.keys)
+              // Breathing and pause tools are anyone's; the filter shows
+              // once there is something in it.
+              if (f != 'Protocols' ||
+                  system.isBuiltInPerson ||
+                  system.allLogs(_filters[f]).isNotEmpty)
+                ForestChip(
+                  key: Key('log-filter-$f'),
+                  label: f == 'Protocols' && !system.isBuiltInPerson ? 'Tools' : f,
+                  selected: _filter == f,
+                  onTap: () => setState(() => _filter = f),
+                ),
+          ]),
+        ],
+      ),
       children: [
         const SizedBox(height: 16),
         // Calendar first: the month at a glance.
@@ -373,60 +419,6 @@ class _LogScreenState extends State<LogScreen> {
             ),
           const SizedBox(height: 14),
         ],
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final a in [
-                ('win', Icons.emoji_events_outlined, 'Win'),
-                ('note', Icons.edit_note_rounded, 'Note'),
-                if (!system.isBuiltInPerson)
-                  ('move', Icons.directions_walk_rounded, 'Movement'),
-                ('weight', Icons.monitor_weight_outlined, 'Weight'),
-                if (system.isBuiltInPerson)
-                  ('protein', Icons.egg_alt_outlined, 'Protein'),
-                if (system.isBuiltInPerson)
-                  ('blood', Icons.bloodtype_outlined, 'Bloodwork'),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: Icon(a.$2, size: 16, color: AppColors.accent),
-                    label: Text(a.$3),
-                    onPressed: () => a.$1 == 'move'
-                        ? context.push('/move')
-                        : _openAdd(context, a.$1),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final f in _filters.keys)
-                // Breathing and pause tools are anyone's; the filter shows
-                // once there is something in it.
-                if (f != 'Protocols' ||
-                    system.isBuiltInPerson ||
-                    system.allLogs(_filters[f]).isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f == 'Protocols' && !system.isBuiltInPerson ? 'Tools' : f),
-                      selected: _filter == f,
-                      showCheckmark: false,
-                      selectedColor: AppColors.cardLight,
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
-                  ),
-            ],
-          ),
-        ),
         const SizedBox(height: 8),
         TextField(
           key: const Key('log-search'),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -44,7 +45,6 @@ class MeScreen extends StatelessWidget {
     final today = dayOnly(timeNow());
     final weeks = ((today.daysSince(weekStartOf(system.programStart))) ~/ 7 + 1)
         .clamp(1, 26);
-    final heatFrom = weekStartOf(today).minusDays((weeks - 1) * 7);
     // The plan's key lifts (marked in its training plan).
     final keyLifts = <String>{
       for (final d in gymPlan)
@@ -151,13 +151,7 @@ class MeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                HeatGrid(
-                  from: heatFrom,
-                  weeks: weeks < 8 ? 8 : weeks,
-                  scoreFor: (d) => d.isBefore(system.programStart)
-                      ? null
-                      : system.scoreOutOf10(d),
-                ),
+                _EveryDay(today: today, weeks: weeks),
               ],
             ),
           ),
@@ -1475,6 +1469,7 @@ class _Story extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(line, key: const Key('me-streak'), style: AppText.small()),
+          Text(system.heldRule, style: AppText.small()),
           if (system.latelyLine case final l?)
             Text(l,
                 key: const Key('me-lately'),
@@ -1511,11 +1506,15 @@ class _Story extends StatelessWidget {
                             heightFactor: w.counted == 0
                                 ? 0.06
                                 : (0.12 + 0.88 * w.held / 7).clamp(0.12, 1.0),
-                            child: Container(
+                            // A week with nothing counted (before the
+                            // start) is drawn dashed: not a failure.
+                            child: w.counted == 0
+                                ? DashedBox(
+                                    color: Colors.white.withValues(alpha: 0.35),
+                                    radius: 3)
+                                : Container(
                               decoration: BoxDecoration(
-                                color: w.counted == 0
-                                    ? Colors.white.withValues(alpha: 0.12)
-                                    : i == weeks.length - 1
+                                color: i == weeks.length - 1
                                         ? AppColors.lime
                                         : w.held * 2 >= w.counted
                                             ? Colors.white.withValues(alpha: 0.55)
@@ -1540,7 +1539,7 @@ class _Story extends StatelessWidget {
                       child: Text(
                           held.counted == 0
                               ? 'Nothing held yet'
-                              : '${held.held} of ${held.counted} held this month',
+                              : '${held.held} of ${held.counted} days held this month',
                           maxLines: 2,
                           textAlign: TextAlign.end,
                           overflow: TextOverflow.ellipsis,
@@ -1971,4 +1970,45 @@ void _showIphoneHowTo(BuildContext context) {
       ),
     ),
   );
+}
+
+/// "Every day so far": the last eight weeks as a calendar, all of them
+/// (up to 26) one tap away.
+class _EveryDay extends StatefulWidget {
+  final DateTime today;
+  final int weeks;
+  const _EveryDay({required this.today, required this.weeks});
+
+  @override
+  State<_EveryDay> createState() => _EveryDayState();
+}
+
+class _EveryDayState extends State<_EveryDay> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final shown = _all ? widget.weeks : math.min(widget.weeks, 8);
+    final from = weekStartOf(widget.today).minusDays((shown - 1) * 7);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        WeekCalendar(
+          key: const Key('every-day'),
+          from: from,
+          weeks: shown,
+          start: system.programStart,
+          scoreFor: (d) => system.scoreOutOf10(d),
+          isHeld: (d) => !d.isBefore(system.programStart) && system.isHeld(d),
+        ),
+        if (widget.weeks > 8)
+          TextButton(
+            key: const Key('every-day-all'),
+            onPressed: () => setState(() => _all = !_all),
+            child: Text(_all ? 'Show the last 8 weeks' : 'Show all ${widget.weeks} weeks'),
+          ),
+      ],
+    );
+  }
 }

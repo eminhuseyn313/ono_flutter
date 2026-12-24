@@ -6,6 +6,7 @@ import '../models/personal_system.dart';
 import '../data/emin_system.dart';
 import '../theme/app_theme.dart';
 import '../time.dart';
+import 'ono_ui.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
 // Day Dial — the day 06:00 → 22:30 as a 270° gauge. Outer arcs are the
@@ -729,6 +730,119 @@ class WeekBars extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Every day so far" as calendar weeks: Monday to Sunday across the top,
+/// each week's date down the side, the newest week at the bottom. A day's
+/// shade follows how much of the list was done; held days are full green;
+/// days ahead are dashed; days before the start are left blank.
+class WeekCalendar extends StatelessWidget {
+  /// The Monday of the first week shown.
+  final DateTime from;
+  final int weeks;
+
+  /// The first day that counts (the program's start).
+  final DateTime start;
+  final int? Function(DateTime day) scoreFor;
+  final bool Function(DateTime day) isHeld;
+
+  const WeekCalendar({
+    super.key,
+    required this.from,
+    required this.weeks,
+    required this.start,
+    required this.scoreFor,
+    required this.isHeld,
+  });
+
+  static const _letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dayOnly(timeNow());
+    final first = start.isAfter(from) ? dayOnly(start) : from;
+    var held = 0;
+    for (var d = first; !d.isAfter(today); d = d.plusDays(1)) {
+      if (isHeld(d)) held++;
+    }
+    final range = '${shortDate(first)} → today · $held held';
+    return Semantics(
+      label: 'Every day from ${shortDate(first)} to today, by week. $held days held.',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(builder: (context, c) {
+            const side = 44.0, gap = 4.0;
+            final cell = ((c.maxWidth - side - 6 * gap) / 7).clamp(10.0, 30.0);
+            Widget row(Widget label, List<Widget> cells) => Padding(
+                  padding: const EdgeInsets.only(bottom: gap),
+                  child: Row(children: [
+                    SizedBox(width: side, child: label),
+                    for (var i = 0; i < 7; i++) ...[
+                      if (i > 0) const SizedBox(width: gap),
+                      SizedBox(width: cell, height: cell, child: cells[i]),
+                    ],
+                  ]),
+                );
+            final small = AppText.small().copyWith(fontSize: 10.5, fontWeight: FontWeight.w700);
+            return Column(
+              children: [
+                row(const SizedBox.shrink(), [
+                  for (final l in _letters)
+                    Center(child: Text(l, style: small)),
+                ]),
+                for (var w = 0; w < weeks; w++)
+                  () {
+                    final monday = from.plusDays(w * 7);
+                    final newMonth = w == 0 || from.plusDays((w - 1) * 7).month != monday.month;
+                    return row(
+                      Text(newMonth ? shortDate(monday) : '${monday.day}',
+                          maxLines: 1,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
+                          style: small),
+                      [
+                        for (var d = 0; d < 7; d++)
+                          () {
+                            final day = monday.plusDays(d);
+                            if (day.isAfter(today)) {
+                              return const DashedBox(radius: 4);
+                            }
+                            if (day.isBefore(dayOnly(start))) {
+                              return const SizedBox.shrink();
+                            }
+                            final h = isHeld(day);
+                            final s = scoreFor(day);
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: h
+                                    ? AppColors.accent
+                                    : Color.alphaBlend(
+                                        AppColors.accent.withValues(
+                                            alpha: s == null || s == 0
+                                                ? 0.10
+                                                : 0.10 + 0.04 * s.clamp(0, 10)),
+                                        AppColors.card),
+                                borderRadius: BorderRadius.circular(4),
+                                border: day == today
+                                    ? Border.all(color: AppColors.accent, width: 1.5)
+                                    : null,
+                              ),
+                            );
+                          }(),
+                      ],
+                    );
+                  }(),
+              ],
+            );
+          }),
+          const SizedBox(height: 4),
+          Text(range, key: const Key('every-day-range'), style: AppText.small()),
         ],
       ),
     );
