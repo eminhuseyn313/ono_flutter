@@ -54,8 +54,32 @@ class MeScreen extends StatelessWidget {
 
     final s = section;
     final here = meSections.where((m) => m.$1 == s).firstOrNull;
+    final becoming = activeProfile.targetRole.trim().isNotEmpty
+        ? 'Becoming ${activeProfile.targetRole.trim()}'
+        : activeProfile.archetype.trim().isEmpty
+            ? null
+            : activeProfile.archetype;
     return OnoPage(
       showBack: here != null,
+      // Look A: on Me itself, the forest block holds who you are becoming,
+      // your name and the weeks held.
+      hero: s != null
+          ? null
+          : ForestBlock(
+              key: const Key('me-forest'),
+              align: CrossAxisAlignment.start,
+              children: [
+                if (becoming != null)
+                  Text(becoming,
+                      style: AppText.small(color: AppColors.onForestMuted)
+                          .copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(activeProfile.name,
+                    style: AppText.display(color: AppColors.onForest)),
+                const SizedBox(height: 14),
+                const _Story(hero: true),
+              ],
+            ),
       // Me B: who you are becoming, then your name.
       eyebrow: here != null
           ? 'Me'
@@ -67,10 +91,10 @@ class MeScreen extends StatelessWidget {
       title: here?.$2 ?? activeProfile.name,
       children: [
         if (s == null) ...[
-        const SizedBox(height: 18),
-        // Me B: the story so far — weeks held as bars, then what changed,
-        // then the six sections.
-        const _Story(),
+        const SizedBox(height: 14),
+        // Me B: the story so far — weeks held as bars (in the forest block),
+        // where you are, then what changed, then the six sections.
+        const _Story(hero: false),
         if (system.whatChanged() case final changed when changed.isNotEmpty) ...[
           const SectionHeader('What changed'),
           OnoCard(
@@ -1401,10 +1425,12 @@ class _Sections extends StatelessWidget {
               excludeSemantics: true,
               child: Material(
                 key: Key('me-open-${m.$1}'),
-                color: AppColors.cardLight,
-                borderRadius: BorderRadius.circular(22),
+                color: AppColors.card,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: AppColors.divider)),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () => context.push('/me/section?id=${m.$1}'),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 44),
@@ -1425,7 +1451,10 @@ class _Sections extends StatelessWidget {
 /// Me B: the weeks so far as bars (days held of counted days), how many
 /// of this month's days held, and where you are in one line.
 class _Story extends StatelessWidget {
-  const _Story();
+  /// True: the bars and the month's held line, on the forest block.
+  /// False: the day, streak and lately lines under it.
+  final bool hero;
+  const _Story({required this.hero});
 
   @override
   Widget build(BuildContext context) {
@@ -1440,15 +1469,28 @@ class _Story extends StatelessWidget {
       if (system.streak > 0) '${system.streak}-day streak',
       if (system.pausedDays > 0) 'paused ${system.pausedDays} d',
     ].join(' · ');
+    if (!hero) {
+      return Column(
+        key: const Key('me-tiles'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(line, key: const Key('me-streak'), style: AppText.small()),
+          if (system.latelyLine case final l?)
+            Text(l,
+                key: const Key('me-lately'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.small()),
+        ],
+      );
+    }
     return Column(
-      key: const Key('me-tiles'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        OnoCard(
+        InkWell(
           key: const Key('me-held'),
-          color: AppColors.navy,
           onTap: () => context.go('/log'),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          borderRadius: BorderRadius.circular(12),
           child: Semantics(
             label: any
                 ? 'Last ${weeks.length} weeks: ${weeks.map((w) => '${w.held} of ${w.counted}').join(', ')} days held'
@@ -1472,10 +1514,12 @@ class _Story extends StatelessWidget {
                             child: Container(
                               decoration: BoxDecoration(
                                 color: w.counted == 0
-                                    ? AppColors.divider
-                                    : w.held * 2 >= w.counted
-                                        ? AppColors.accent
-                                        : AppColors.accent.withValues(alpha: 0.3),
+                                    ? Colors.white.withValues(alpha: 0.12)
+                                    : i == weeks.length - 1
+                                        ? AppColors.lime
+                                        : w.held * 2 >= w.counted
+                                            ? Colors.white.withValues(alpha: 0.55)
+                                            : Colors.white.withValues(alpha: 0.25),
                                 borderRadius: BorderRadius.circular(3),
                               ),
                             ),
@@ -1489,7 +1533,7 @@ class _Story extends StatelessWidget {
                 Row(
                   children: [
                     Text(weeks.length == 1 ? 'This week' : '${weeks.length} weeks',
-                        style: AppText.small(color: AppColors.white)
+                        style: AppText.small(color: AppColors.onForest)
                             .copyWith(fontWeight: FontWeight.w600)),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1500,7 +1544,7 @@ class _Story extends StatelessWidget {
                           maxLines: 2,
                           textAlign: TextAlign.end,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.small()),
+                          style: AppText.small(color: AppColors.onForestMuted)),
                     ),
                   ],
                 ),
@@ -1508,14 +1552,6 @@ class _Story extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(line, key: const Key('me-streak'), style: AppText.small()),
-        if (system.latelyLine case final l?)
-          Text(l,
-              key: const Key('me-lately'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.small()),
       ],
     );
   }

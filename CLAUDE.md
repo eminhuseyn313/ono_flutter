@@ -79,17 +79,19 @@ Services: ReminderService (local notifications), BriefGenerator (weekly brief)
 - Every route a piece of content points to (`NonNegotiable.route`, `ReminderDef.route`, `Unlock.route`) must exist. The smoke test resolves each one.
 
 ### Theme
-`lib/theme/app_theme.dart`: `AppColors`, `AppText`, `AppSpace`, radius 16. **Calm light** (Emin's choice, 14 Nov 2026): warm white surfaces, ink text, one deep green accent; a matching dark palette follows the iPhone's appearance (`OnoApp` sets `AppColors.dark` from the platform brightness, `didChangePlatformBrightness` rebuilds, `KeyedSubtree(ValueKey(dark))` rebuilds even const subtrees, and the status bar icons follow). Every `AppColors.x` is a getter for the current appearance, so colors are not constants: never use them in `const` expressions or as default parameter values (take `Color?` and fall back inside, e.g. `_color => color ?? AppColors.accent`). `white` means the main text color and `ink` text on the accent (names kept from the first palette).
+`lib/theme/app_theme.dart`: `AppColors`, `AppText`, `AppSpace`, radius 22. **Look A, "Forest block"** (Emin's pick, 24 Dec 2026, replacing Calm light): a pale sage page, white cards, a deep forest green and a lime accent; a matching dark palette follows the iPhone's appearance (`OnoApp` sets `AppColors.dark` from the platform brightness, `didChangePlatformBrightness` rebuilds, `KeyedSubtree(ValueKey(dark))` rebuilds even const subtrees, and the status bar icons follow). Every `AppColors.x` is a getter for the current appearance, so colors are not constants: never use them in `const` expressions or as default parameter values (take `Color?` and fall back inside, e.g. `_color => color ?? AppColors.accent`). `white` means the main text color and `ink` text on the accent (names kept from the first palette).
 
 ```dart
 //                 light      dark
-background        F7F5F1     111413   · card FFFFFF / 191D1B · cardLight EFECE6 / 222724 · divider E6E1D8 / 2A302D
-accent            2F6B4F     7CC4A0   · accentSoft (links) · accentDeep (tints) · accentPressed · ink FFFFFF / 0E1210
-white (text)      1C1B19     EDF0EE   · grey 6B665E / 9EA6A1 · greyLight 3D3A35 / CDD3CF · faint 716C63 / 8E9792
-navy (hero bands) EAF1EC     18201D   · lanes mind/body/skill/social darker in light (5B78B0, 4F8F6B, 3E8A8F, 9A6797)
+background        F2F4EF     0B1410   · card FFFFFF / 15211B · cardLight E8ECE5 / 1F2D26 · divider E3E8E1 / 26352D
+accent            0E3B2C     C8F169   · accentSoft (links) 1F6A4B / D5F58E · accentDeep (tints) E4F5BF / 263B1E · ink FFFFFF / 0E3B2C
+white (text)      10241B     EAF1EC   · grey 56665D / 9DB0A5 · greyLight 2F4037 / CFDAD3 · faint 5E6D64 / 91A499
+navy (soft cards) E4F5BF     22341C   · forest 0E3B2C / 12402F · onForest FFFFFF · onForestMuted A9C7B8 · lime C8F169 · onLime 0E3B2C · limeSoft E4F5BF / 22341C
 ```
 
-Type: **Inter** throughout (`assets/google_fonts/Inter-*.ttf`, from the official release; runtime fetching is off): `display()` 34/700, `title()` 25/700, `serif(size:)` (name kept; Inter 600 for quotes and hero numbers), `heading`, `body`, `small`, `eyebrow`, `number` (tabular). The iPhone widgets and Lock Screen timer use the same palette with light/dark variants (`Color.ono(light, dark)` in `ONOWidget.swift`); the watch uses the dark accent; the launch screen uses the `LaunchBackground` color asset (light/dark); the web page's background and theme color follow `prefers-color-scheme`. After changing fonts, delete `build/unit_test_assets` (tests keep a stale copy). `ONO_DARK=1 flutter test …` runs the suite in dark appearance.
+The forest block (`ForestBlock` in `ono_ui.dart`; `OnoPage(hero:)`): full width under the status bar, 30 pt bottom radius — Today (`today-forest`: date, Yesterday/Today, the ring in lime on a white 18% track, the Open/Done/Three chips — `_ForestChip`, lime when chosen, white 12% otherwise, radius 12) and Me (`me-forest`: "Becoming …", the name, 12 weeks as bars — this week lime —, held this month). Today's Now card is solid forest (lime eyebrow, the whole sentence on up to two lines, Start as a white pill). The floating tab bar is a forest pill with the active tab in lime.
+
+Type: **Outfit** for headings and numbers (`display()` 34/800, `title()` 26/700, `heading` 17/600, `serif(size:)` 600, `number` 800; `assets/google_fonts/Outfit-*.ttf`, OFL) and **Inter** for body, small and eyebrow (`assets/google_fonts/Inter-*.ttf`); runtime fetching is off. The iPhone widgets and Lock Screen timer still use the earlier palette (`Color.ono(light, dark)` in `ONOWidget.swift`) until rebuilt on the Mac; the launch screen uses the `LaunchBackground` color asset (light/dark); the web page's background and theme color follow `prefers-color-scheme`. After changing fonts, delete `build/unit_test_assets` (tests keep a stale copy). `ONO_DARK=1 flutter test …` runs the suite in dark appearance.
 
 Shared widgets:
 - `lib/widgets/ono_ui.dart`: `OnoPage`, `OnoCard`, `SectionHeader`, `CheckRow` (with haptics), `PrimaryButton`, `GhostButton`, `Segmented`, `StatTile`, `LinkRow`, `toast`, …

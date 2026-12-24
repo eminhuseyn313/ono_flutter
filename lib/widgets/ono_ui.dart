@@ -255,6 +255,8 @@ class ScoreRing extends StatelessWidget {
   final double stroke;
   final Color? color;
   Color get _color => color ?? AppColors.accent;
+  /// The unfilled part; defaults to the light card colour.
+  final Color? track;
   final Widget? center;
 
   const ScoreRing({
@@ -263,6 +265,7 @@ class ScoreRing extends StatelessWidget {
     this.size = 64,
     this.stroke = 8,
     this.color,
+    this.track,
     this.center,
   });
 
@@ -282,7 +285,7 @@ class ScoreRing extends StatelessWidget {
           duration: Duration(milliseconds: still ? 0 : 600),
           curve: Curves.easeOutCubic,
           builder: (_, value, child) => CustomPaint(
-            painter: _RingPainter(value, stroke, _color),
+            painter: _RingPainter(value, stroke, _color, track ?? AppColors.cardLight),
             child: Center(child: child),
           ),
           child: center,
@@ -296,8 +299,9 @@ class _RingPainter extends CustomPainter {
   final double progress;
   final double stroke;
   final Color color;
+  final Color track;
 
-  _RingPainter(this.progress, this.stroke, this.color);
+  _RingPainter(this.progress, this.stroke, this.color, this.track);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -308,7 +312,7 @@ class _RingPainter extends CustomPainter {
         math.pi * 2,
         false,
         Paint()
-          ..color = AppColors.cardLight
+          ..color = track
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke);
     if (progress <= 0) return;
@@ -326,7 +330,7 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RingPainter old) =>
-      old.progress != progress || old.color != color;
+      old.progress != progress || old.color != color || old.track != track;
 }
 
 /// Horizontal progress bar.
@@ -673,6 +677,9 @@ class OnoPage extends StatelessWidget {
   final List<Widget>? actions;
   final Future<void> Function()? onRefresh;
   final Widget? bottomBar;
+  /// A full-width block at the top (Today and Me: the forest block); it
+  /// replaces the eyebrow, title and subtitle.
+  final Widget? hero;
 
   const OnoPage({
     super.key,
@@ -684,12 +691,27 @@ class OnoPage extends StatelessWidget {
     this.actions,
     this.onRefresh,
     this.bottomBar,
+    this.hero,
   });
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
-    final list = ListView(
+    final list = hero != null
+        ? ListView(
+            padding: EdgeInsets.only(bottom: bottomBar != null ? 24 : bottom + 110),
+            children: [
+              hero!,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+              ),
+            ],
+          )
+        : ListView(
       padding: EdgeInsets.fromLTRB(AppSpace.gutter, 8, AppSpace.gutter,
           bottomBar != null ? 24 : bottom + 110),
       children: [
@@ -728,6 +750,7 @@ class OnoPage extends StatelessWidget {
               child: bottomBar,
             ),
       body: SafeArea(
+        top: hero == null,
         bottom: false,
         child: onRefresh == null
             ? list
@@ -1017,3 +1040,26 @@ class _UnsavedGuardState extends State<UnsavedGuard> {
 /// Lets a page pop after saving even though its fields have text.
 void releaseUnsavedGuard(BuildContext context) =>
     _UnsavedGuardState.release(context);
+
+/// The deep green block at the top of Today and Me: full width, rounded
+/// at the bottom, under the status bar.
+class ForestBlock extends StatelessWidget {
+  final List<Widget> children;
+  final CrossAxisAlignment align;
+  const ForestBlock(
+      {super.key,
+      required this.children,
+      this.align = CrossAxisAlignment.stretch});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.fromLTRB(AppSpace.gutter,
+            MediaQuery.paddingOf(context).top + 12, AppSpace.gutter, 20),
+        decoration: BoxDecoration(
+          color: AppColors.forest,
+          borderRadius:
+              const BorderRadius.vertical(bottom: Radius.circular(30)),
+        ),
+        child: Column(crossAxisAlignment: align, children: children),
+      );
+}

@@ -50,6 +50,9 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   GoogleFonts.inter(fontWeight: FontWeight.w500);
   GoogleFonts.inter(fontWeight: FontWeight.w400);
   GoogleFonts.inter(fontWeight: FontWeight.w600);
+  GoogleFonts.outfit(fontWeight: FontWeight.w600);
+  GoogleFonts.outfit(fontWeight: FontWeight.w700);
+  GoogleFonts.outfit(fontWeight: FontWeight.w800);
   await GoogleFonts.pendingFonts();
   await testMain();
 }

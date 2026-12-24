@@ -147,7 +147,9 @@ class _Entry extends StatelessWidget {
 /// The bell on Today and the sidebar: opens the notification centre, with
 /// how many of today's are still open.
 class InboxBell extends StatelessWidget {
-  const InboxBell({super.key});
+  /// The icon colour; set on the forest block.
+  final Color? color;
+  const InboxBell({super.key, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +167,7 @@ class InboxBell extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(Icons.notifications_none_rounded, color: AppColors.greyLight, size: 22),
+              Icon(Icons.notifications_none_rounded, color: color ?? AppColors.greyLight, size: 22),
               if (open > 0)
                 Positioned(
                   right: 6,
@@ -173,10 +175,10 @@ class InboxBell extends StatelessWidget {
                   child: Container(
                     constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(9)),
+                    decoration: BoxDecoration(color: color != null ? AppColors.lime : AppColors.accent, borderRadius: BorderRadius.circular(9)),
                     alignment: Alignment.center,
                     child: Text('$open',
-                        style: AppText.small(color: AppColors.ink).copyWith(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        style: AppText.small(color: color != null ? AppColors.onLime : AppColors.ink).copyWith(fontSize: 10.5, fontWeight: FontWeight.w700)),
                   ),
                 ),
             ],

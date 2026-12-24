@@ -34,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _clock;
   DateTime _now = timeNow();
   bool _yesterday = false;
+  int? _listTab;
   int _lastScore = -1;
 
   @override
@@ -155,6 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: RefreshIndicator(
           color: AppColors.accent,
@@ -166,31 +168,51 @@ class _HomeScreenState extends State<HomeScreen> {
             await system.syncCalendar();
           },
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-                AppSpace.gutter, 12, AppSpace.gutter, bottom + 110),
+            padding: EdgeInsets.only(bottom: bottom + 110),
             children: [
-              _Header(
-                now: _now,
-                system: system,
-                greeting: _greeting,
+              // Look A: the forest block — the day, the ring and the chips.
+              ForestBlock(
+                key: const Key('today-forest'),
+                children: [
+                  _Header(
+                    now: _now,
+                    system: system,
+                    greeting: _greeting,
+                    onDark: true,
+                  ),
+                  const SizedBox(height: 12),
+                  _DateSwitch(
+                    yesterday: _yesterday,
+                    onDark: true,
+                    onChanged: (v) => setState(() {
+                      _yesterday = v;
+                      _listTab = null;
+                      _lastScore = -1;
+                    }),
+                  ),
+                  const SizedBox(height: 16),
+                  _TodayRing(date: date, yesterday: _yesterday, onDark: true),
+                  const SizedBox(height: 16),
+                  _TodayList(
+                    key: ValueKey('chips-${dateKey(date)}'),
+                    date: date,
+                    review: _now.hour >= 18 || _yesterday,
+                    chosen: _listTab,
+                    onTab: (i) => setState(() => _listTab = i),
+                    chips: true,
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
-              _DateSwitch(
-                yesterday: _yesterday,
-                onChanged: (v) => setState(() {
-                  _yesterday = v;
-                  _lastScore = -1;
-                }),
-              ),
-              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    AppSpace.gutter, 16, AppSpace.gutter, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
               if (!system.hasStarted) ...[
                 _CountdownCard(days: system.daysUntilStart),
                 const SizedBox(height: 12),
               ],
-              // Today B: the day's ring, then the list it counts, then the
-              // next of today's three.
-              _TodayRing(date: date, yesterday: _yesterday),
-              const SizedBox(height: 16),
               // "Welcome back" explains a minimum day; once the day holds
               // it would only contradict the numbers above it.
               if (system.hasStarted &&
@@ -204,6 +226,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 key: ValueKey('list-${dateKey(date)}'),
                 date: date,
                 review: _now.hour >= 18 || _yesterday,
+                chosen: _listTab,
+                onTab: (i) => setState(() => _listTab = i),
+                chips: false,
               ),
               if (!_yesterday && system.hasStarted) ...[
                 const SizedBox(height: 12),
@@ -346,6 +371,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     const _QuestionCard(),
                 ],
               ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -409,9 +437,14 @@ class _Header extends StatelessWidget {
   final DateTime now;
   final PersonalSystemProvider system;
   final String greeting;
+  /// Drawn on the forest block: white text, lime accents.
+  final bool onDark;
 
   const _Header(
-      {required this.now, required this.system, required this.greeting});
+      {required this.now,
+      required this.system,
+      required this.greeting,
+      this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
@@ -428,9 +461,10 @@ class _Header extends StatelessWidget {
             Expanded(
               child: Text(
                   '${weekdayName(now.weekday).substring(0, 3)} ${shortDate(now)} · $day',
-                  style: AppText.small(color: AppColors.grey)),
+                  style: AppText.small(
+                      color: onDark ? AppColors.onForestMuted : AppColors.grey)),
             ),
-            const InboxBell(),
+            InboxBell(color: onDark ? AppColors.onForest : null),
             const SizedBox(width: 6),
             // The streak badge shows while there is a streak; a lost one
             // isn't kept on screen as a grey zero.
@@ -441,21 +475,24 @@ class _Header extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: AppColors.card,
+                    color: onDark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : AppColors.card,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.divider),
+                    border: onDark ? null : Border.all(color: AppColors.divider),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.local_fire_department_rounded,
                           size: 15,
-                          color: system.streak > 0
-                              ? AppColors.accent
-                              : AppColors.faint),
+                          color: onDark ? AppColors.lime : AppColors.accent),
                       const SizedBox(width: 4),
                       Text('${system.streak}',
-                          style: AppText.small(color: AppColors.white)
+                          style: AppText.small(
+                                  color: onDark
+                                      ? AppColors.onForest
+                                      : AppColors.white)
                               .copyWith(fontWeight: FontWeight.w700)),
                     ],
                   ),
@@ -464,7 +501,8 @@ class _Header extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 6),
-        Text(greeting, style: AppText.title()),
+        Text(greeting,
+            style: AppText.title(color: onDark ? AppColors.onForest : null)),
       ],
     );
   }
@@ -519,50 +557,71 @@ class _NowCard extends StatelessWidget {
     }
     // Today B: a soft card under the list, the next thing and one tap.
     final eyebrow = i != null ? 'NEXT OF TODAY\'S THREE' : 'NOW';
-    return OnoCard(
+    // Look A: solid forest, the whole sentence (up to two lines), then
+    // the actions on their own row so they never squeeze the text.
+    return Container(
       key: const ValueKey('today-now'),
-      color: AppColors.navy,
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(18, 14, 10, 10),
+      decoration: BoxDecoration(
+        color: AppColors.forest,
+        borderRadius: BorderRadius.circular(AppSpace.radius),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(eyebrow, style: AppText.eyebrow()),
-                const SizedBox(height: 2),
-                Text(title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.heading()),
-                if (i == null && why.isNotEmpty)
-                  Text(why,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.small()),
-              ],
-            ),
+          Text(eyebrow, style: AppText.eyebrow(color: AppColors.lime)),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Text(title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.heading(color: AppColors.onForest)),
           ),
-          if (done != null)
-            IconButton(
-              key: const Key('today-now-done'),
-              tooltip: 'Done',
-              onPressed: done,
-              icon: Icon(Icons.check_circle_outline_rounded,
-                  color: AppColors.accent),
+          if (i == null && why.isNotEmpty && why != title)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(why,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.small(color: AppColors.onForestMuted)),
             ),
-          if (route != null)
-            TextButton(
-              key: const Key('today-now-open'),
-              onPressed: () => context.push(route!),
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: const Text('Open'),
-            ),
-          TextButton(
-            key: const Key('today-now-focus'),
-            onPressed: () => context.push('/focus'),
-            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-            child: const Text('Start'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              FilledButton(
+                key: const Key('today-now-focus'),
+                onPressed: () => context.push('/focus'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.onForest,
+                  foregroundColor: AppColors.onLime,
+                  minimumSize: const Size(64, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text('Start',
+                    style: AppText.small(color: AppColors.onLime)
+                        .copyWith(fontWeight: FontWeight.w800, fontSize: 14)),
+              ),
+              if (route != null)
+                TextButton(
+                  key: const Key('today-now-open'),
+                  onPressed: () => context.push(route!),
+                  style: TextButton.styleFrom(
+                      foregroundColor: AppColors.onForest,
+                      minimumSize: const Size(44, 44)),
+                  child: const Text('Open'),
+                ),
+              const Spacer(),
+              if (done != null)
+                IconButton(
+                  key: const Key('today-now-done'),
+                  tooltip: 'Done',
+                  onPressed: done,
+                  icon: Icon(Icons.check_circle_outline_rounded,
+                      color: AppColors.lime),
+                ),
+            ],
           ),
         ],
       ),
@@ -573,8 +632,10 @@ class _NowCard extends StatelessWidget {
 class _DateSwitch extends StatelessWidget {
   final bool yesterday;
   final ValueChanged<bool> onChanged;
+  final bool onDark;
 
-  const _DateSwitch({required this.yesterday, required this.onChanged});
+  const _DateSwitch(
+      {required this.yesterday, required this.onChanged, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
@@ -583,19 +644,27 @@ class _DateSwitch extends StatelessWidget {
         for (final y in [true, false])
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(y ? 'Yesterday' : 'Today'),
-              selected: yesterday == y,
-              showCheckmark: false,
-              selectedColor: AppColors.cardLight,
-              side: BorderSide(
-                  color:
-                      yesterday == y ? AppColors.greyLight : AppColors.divider),
-              labelStyle: AppText.small(
-                      color: yesterday == y ? AppColors.white : AppColors.grey)
-                  .copyWith(fontWeight: FontWeight.w700),
-              onSelected: (_) => onChanged(y),
-            ),
+            child: onDark
+                ? _ForestChip(
+                    label: y ? 'Yesterday' : 'Today',
+                    selected: yesterday == y,
+                    onTap: () => onChanged(y))
+                : ChoiceChip(
+                    label: Text(y ? 'Yesterday' : 'Today'),
+                    selected: yesterday == y,
+                    showCheckmark: false,
+                    selectedColor: AppColors.cardLight,
+                    side: BorderSide(
+                        color: yesterday == y
+                            ? AppColors.greyLight
+                            : AppColors.divider),
+                    labelStyle: AppText.small(
+                            color: yesterday == y
+                                ? AppColors.white
+                                : AppColors.grey)
+                        .copyWith(fontWeight: FontWeight.w700),
+                    onSelected: (_) => onChanged(y),
+                  ),
           ),
         if (yesterday)
           Expanded(
@@ -603,7 +672,9 @@ class _DateSwitch extends StatelessWidget {
                 context.read<PersonalSystemProvider>().isBuiltInPerson
                     ? 'Fill in what you missed — bed, protein, Feynman.'
                     : 'Fill in what you missed yesterday.',
-                style: AppText.small().copyWith(fontSize: 11.5)),
+                style: AppText.small(
+                        color: onDark ? AppColors.onForestMuted : null)
+                    .copyWith(fontSize: 11.5)),
           ),
       ],
     );
@@ -2507,23 +2578,34 @@ class _BriefCard extends StatelessWidget {
   }
 }
 
-class _TodayList extends StatefulWidget {
+/// Today B: three chips over one card — what is still open on the list,
+/// what is done, and today's three. The chips sit on the forest block
+/// ([chips] true), the card below it; Today holds the chosen tab.
+class _TodayList extends StatelessWidget {
   final DateTime date;
   final bool review;
-  const _TodayList({super.key, required this.date, required this.review});
+  final int? chosen;
+  final ValueChanged<int> onTab;
+  final bool chips;
+  const _TodayList(
+      {super.key,
+      required this.date,
+      required this.review,
+      required this.chosen,
+      required this.onTab,
+      required this.chips});
 
-  @override
-  State<_TodayList> createState() => _TodayListState();
-}
-
-/// Today B: three chips over one card — what is still open on the list,
-/// what is done, and today's three.
-class _TodayListState extends State<_TodayList> {
-  int? _tab;
+  /// The tab shown: the chosen one, else the three in the evening when
+  /// they are set, else what is open.
+  static int tabFor(PersonalSystemProvider system, DateTime date, bool review,
+      int? chosen) {
+    if (chosen != null) return chosen;
+    final pr = system.prioritiesFor(date);
+    return review && pr.any((p) => p.trim().isNotEmpty) ? 2 : 0;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final date = widget.date;
     final system = context.watch<PersonalSystemProvider>();
     final minimum = system.isMinimumDay(date);
     final automatic = system.automaticItems;
@@ -2547,7 +2629,7 @@ class _TodayListState extends State<_TodayList> {
     final set = [for (var k = 0; k < 3; k++) if (pr[k].trim().isNotEmpty) k];
     final three = set.where((k) => system.priorityDone(date, k)).length;
     // In the evening the three come first: did they happen?
-    final tab = _tab ?? (widget.review && set.isNotEmpty ? 2 : 0);
+    final tab = tabFor(system, date, review, chosen);
 
     Widget row(NonNegotiable n, {String? sub}) => CheckRow(
           checked: system.isChecked(date, n.id),
@@ -2558,32 +2640,8 @@ class _TodayListState extends State<_TodayList> {
           onChanged: (_) => system.toggleCheck(date, n.id),
           onOpen: n.route == null ? null : () => context.push(n.route!),
         );
-    Widget chip(int i, String label, Key key) {
-      final on = tab == i;
-      return Semantics(
-        selected: on,
-        button: true,
-        child: Material(
-          color: on ? AppColors.white : AppColors.cardLight,
-          borderRadius: BorderRadius.circular(22),
-          child: InkWell(
-            key: key,
-            borderRadius: BorderRadius.circular(22),
-            onTap: () => setState(() => _tab = i),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Text(label,
-                    style: AppText.small(
-                            color: on ? AppColors.background : AppColors.white)
-                        .copyWith(fontWeight: FontWeight.w600)),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    Widget chip(int i, String label, Key key) => _ForestChip(
+        key: key, label: label, selected: tab == i, onTap: () => onTab(i));
 
     final List<Widget> body;
     if (tab == 2) {
@@ -2591,7 +2649,7 @@ class _TodayListState extends State<_TodayList> {
         _Priorities(
           key: ValueKey(dateKey(date)),
           date: date,
-          review: widget.review,
+          review: review,
         ),
       ];
     } else if (tab == 1) {
@@ -2628,20 +2686,22 @@ class _TodayListState extends State<_TodayList> {
         ],
       ];
     }
+    if (chips) {
+      return Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          chip(0, 'Open ${open.length + quiet.length}', const Key('today-chip-open')),
+          chip(1, 'Done ${done.length}', const Key('daily-show-done')),
+          chip(2, 'Three $three/${set.isEmpty ? 3 : set.length}',
+              const Key('today-chip-three')),
+        ],
+      );
+    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            chip(0, 'Open ${open.length + quiet.length}', const Key('today-chip-open')),
-            chip(1, 'Done ${done.length}', const Key('daily-show-done')),
-            chip(2, 'Three $three/${set.isEmpty ? 3 : set.length}',
-                const Key('today-chip-three')),
-          ],
-        ),
-        const SizedBox(height: 10),
         if (tab == 2)
           ...body
         else
@@ -3291,7 +3351,9 @@ class _CoachNoteState extends State<_CoachNote> {
 class _TodayRing extends StatelessWidget {
   final DateTime date;
   final bool yesterday;
-  const _TodayRing({required this.date, required this.yesterday});
+  final bool onDark;
+  const _TodayRing(
+      {required this.date, required this.yesterday, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
@@ -3313,20 +3375,26 @@ class _TodayRing extends StatelessWidget {
             progress: total == 0 ? 0 : (score / total).clamp(0, 1).toDouble(),
             size: size,
             stroke: 14,
+            color: onDark ? AppColors.lime : null,
+            track: onDark ? Colors.white.withValues(alpha: 0.18) : null,
             center: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text('$score/$total',
-                      style: AppText.number(size: size * 0.24)),
+                      style: AppText.number(
+                          size: size * 0.24,
+                          color: onDark ? AppColors.onForest : null)),
                 ),
                 Text(held ? 'Held' : '$target holds it',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.small(
-                            color: held ? AppColors.accent : AppColors.grey)
-                        .copyWith(fontWeight: FontWeight.w600)),
+                            color: onDark
+                                ? (held ? AppColors.lime : AppColors.onForestMuted)
+                                : (held ? AppColors.accent : AppColors.grey))
+                        .copyWith(fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -3356,6 +3424,48 @@ class _Pill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.small(color: AppColors.white)
                       .copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      );
+}
+
+
+/// A chip on the forest block: lime when chosen, white 12% otherwise.
+class _ForestChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _ForestChip(
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+          color: selected
+              ? AppColors.lime
+              : Colors.white.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Text(label,
+                    style: AppText.small(
+                            color: selected
+                                ? AppColors.onLime
+                                : AppColors.onForest)
+                        .copyWith(fontWeight: FontWeight.w700)),
+              ),
             ),
           ),
         ),

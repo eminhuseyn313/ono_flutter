@@ -15,38 +15,52 @@ class AppColors {
 
   static Color _p(int light, int darkValue) => Color(dark ? darkValue : light);
 
-  static Color get background => _p(0xFFF7F5F1, 0xFF111413);
-  static Color get card => _p(0xFFFFFFFF, 0xFF191D1B);
-  static Color get cardLight => _p(0xFFEFECE6, 0xFF222724);
+  static Color get background => _p(0xFFF2F4EF, 0xFF0B1410);
+  static Color get card => _p(0xFFFFFFFF, 0xFF15211B);
+  static Color get cardLight => _p(0xFFE8ECE5, 0xFF1F2D26);
   static Color get purple => accent;
   static Color get purpleSoft => accentSoft;
   static Color get purpleDark => accentDeep;
   static Color get cyan => steel;
   static Color get green => _p(0xFF3F7D5C, 0xFF86B49A);
-  static Color get white => _p(0xFF1C1B19, 0xFFEDF0EE);
-  static Color get grey => _p(0xFF6B665E, 0xFF9EA6A1);
-  static Color get greyLight => _p(0xFF3D3A35, 0xFFCDD3CF);
+  static Color get white => _p(0xFF10241B, 0xFFEAF1EC);
+  static Color get grey => _p(0xFF56665D, 0xFF9DB0A5);
+  static Color get greyLight => _p(0xFF2F4037, 0xFFCFDAD3);
   static Color get success => green;
   static Color get warning => _p(0xFF9A6410, 0xFFE2B354);
-  static Color get divider => _p(0xFFE6E1D8, 0xFF2A302D);
+  static Color get divider => _p(0xFFE3E8E1, 0xFF26352D);
 
   // ── Semantic aliases ──
   /// Deep green — reserved for "now", "you" and the one primary action.
-  static Color get accent => _p(0xFF2F6B4F, 0xFF7CC4A0);
+  static Color get accent => _p(0xFF0E3B2C, 0xFFC8F169);
   /// A lighter accent for links and highlights on the background.
-  static Color get accentSoft => _p(0xFF3C7F5E, 0xFFB9E2CC);
+  static Color get accentSoft => _p(0xFF1F6A4B, 0xFFD5F58E);
   /// A tint of the accent behind chips, glows and selected rows.
-  static Color get accentDeep => _p(0xFFE3EFE7, 0xFF1F3A2D);
-  static Color get accentPressed => _p(0xFF24543E, 0xFF63A985);
+  static Color get accentDeep => _p(0xFFE4F5BF, 0xFF263B1E);
+  static Color get accentPressed => _p(0xFF0A2C21, 0xFFB3DD55);
   static Color get steel => _p(0xFF4C6E91, 0xFF8AA8D6);
 
   /// Hero bands (Day Dial, Spine).
-  static Color get navy => _p(0xFFEAF1EC, 0xFF18201D);
-  static Color get navyLight => _p(0xFFDCE8E0, 0xFF213029);
+  static Color get navy => _p(0xFFE4F5BF, 0xFF22341C);
+  static Color get navyLight => _p(0xFFD6ECA6, 0xFF2B4123);
   /// Text and icons on the accent.
-  static Color get ink => _p(0xFFFFFFFF, 0xFF0E1210);
+  static Color get ink => _p(0xFFFFFFFF, 0xFF0E3B2C);
   /// Quiet text that still reads (≥ 4.5:1 on cards).
-  static Color get faint => _p(0xFF716C63, 0xFF8E9792);
+  static Color get faint => _p(0xFF5E6D64, 0xFF91A499);
+  // ── Forest block (look A, Emin's pick, 24 Dec 2026) ──
+  /// The deep green top block, Now card and tab bar.
+  static Color get forest => _p(0xFF0E3B2C, 0xFF12402F);
+  /// Text on [forest].
+  static Color get onForest => const Color(0xFFFFFFFF);
+  /// Quiet text on [forest] (dates, eyebrows).
+  static Color get onForestMuted => const Color(0xFFA9C7B8);
+  /// Lime: the ring, the selected chip and the active tab.
+  static Color get lime => const Color(0xFFC8F169);
+  /// Text on [lime].
+  static Color get onLime => const Color(0xFF0E3B2C);
+  /// Soft lime cards (welcome back, gentle notes).
+  static Color get limeSoft => _p(0xFFE4F5BF, 0xFF22341C);
+
   static Color get danger => _p(0xFFB83A34, 0xFFE0605A);
 
   // ── Lane colors (one map, used everywhere) ──
@@ -74,48 +88,48 @@ class AppColors {
 /// Shared spacing / radius tokens.
 class AppSpace {
   static const double gutter = 20;
-  static const double radius = 16;
+  static const double radius = 22;
   static const double radiusSm = 12;
 }
 
 /// Type scale: Inter throughout — bold, tight titles and plain, readable
 /// text (Emin's choice, 14 Nov 2026).
 class AppText {
-  static TextStyle display({Color? color}) => GoogleFonts.inter(
+  static TextStyle display({Color? color}) => GoogleFonts.outfit(
         color: color ?? AppColors.white,
         fontSize: 34,
         height: 1.1,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.8,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.6,
       );
 
-  static TextStyle title({Color? color}) => GoogleFonts.inter(
+  static TextStyle title({Color? color}) => GoogleFonts.outfit(
         color: color ?? AppColors.white,
-        fontSize: 25,
+        fontSize: 26,
         height: 1.2,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -0.3,
       );
 
   /// For quotes and hero numbers (the name is kept from the first type
   /// scale): Inter at any size, semibold.
   static TextStyle serif(
           {Color? color, double size = 22, FontStyle style = FontStyle.normal}) =>
-      GoogleFonts.inter(
+      GoogleFonts.outfit(
         color: color ?? AppColors.white,
-        fontSize: size * 0.9,
+        fontSize: size * 0.95,
         height: 1.3,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
         fontStyle: style,
       );
 
-  static TextStyle heading({Color? color}) => GoogleFonts.inter(
+  static TextStyle heading({Color? color}) => GoogleFonts.outfit(
         color: color ?? AppColors.white,
-        fontSize: 16,
+        fontSize: 17,
         height: 1.3,
         fontWeight: FontWeight.w600,
-        letterSpacing: -0.15,
+        letterSpacing: -0.1,
       );
 
   static TextStyle body({Color? color}) => GoogleFonts.inter(
@@ -140,10 +154,10 @@ class AppText {
         letterSpacing: 1.1,
       );
 
-  static TextStyle number({Color? color, double size = 28}) => GoogleFonts.inter(
+  static TextStyle number({Color? color, double size = 28}) => GoogleFonts.outfit(
         color: color ?? AppColors.white,
         fontSize: size,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: -0.6,
         fontFeatures: const [FontFeature.tabularFigures()],
       );

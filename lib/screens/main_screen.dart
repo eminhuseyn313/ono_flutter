@@ -97,8 +97,8 @@ class _FloatingBar extends StatelessWidget {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final dark = AppColors.dark;
-    final glass = (dark ? const Color(0xFF191D1B) : Colors.white)
-        .withValues(alpha: dark ? 0.82 : 0.78);
+    // Look A: a solid forest pill (a touch see-through, still frosted).
+    final glass = AppColors.forest.withValues(alpha: 0.96);
     final shadow = BoxShadow(
         color: Colors.black.withValues(alpha: dark ? 0.4 : 0.12),
         blurRadius: 30,
@@ -116,7 +116,8 @@ class _FloatingBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: glass,
                   borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(color: AppColors.divider.withValues(alpha: 0.7)),
+                  border: Border.all(
+                      color: Colors.white.withValues(alpha: dark ? 0.10 : 0.06)),
                 ),
                 child: child,
               ),
@@ -155,10 +156,10 @@ class _FloatingBar extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(current.$2, size: 20, color: AppColors.accent),
+                              Icon(current.$2, size: 20, color: AppColors.lime),
                               const SizedBox(width: 8),
                               Text(current.$3,
-                                  style: AppText.small(color: AppColors.accent)
+                                  style: AppText.small(color: AppColors.lime)
                                       .copyWith(fontWeight: FontWeight.w700)),
                             ],
                           ),
@@ -215,7 +216,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColors.ink : AppColors.greyLight;
+    final color = isActive ? AppColors.onLime : AppColors.onForestMuted;
     return Semantics(
       button: true,
       selected: isActive,
@@ -233,7 +234,7 @@ class _NavItem extends StatelessWidget {
             constraints: const BoxConstraints(minWidth: 72),
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: isActive ? AppColors.accent : Colors.transparent,
+              color: isActive ? AppColors.lime : Colors.transparent,
               borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
