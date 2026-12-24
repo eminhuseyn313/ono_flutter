@@ -116,10 +116,20 @@ run_logged() {
   "$@" 2>&1 | tee "$log"
   local code=${PIPESTATUS[0]}
   set -e
+  # Built, but Flutter couldn't put it on the phone: try Apple's tool. Done
+  # here (not in the .command files) because this file is read after the
+  # update, so the fix works on the same run that pulls it.
+  if [ "$code" != 0 ]; then
+    local dev
+    dev=$(grep -oE "Could not run build/ios/iphoneos/Runner.app on [^ ]+" "$log" | tail -1 | awk '{print $NF}' | tr -d '.')
+    if [ -n "$dev" ] && install_built_app "$dev"; then
+      return 0
+    fi
+  fi
   if [ "$code" != 0 ]; then
     echo
     echo "──── What went wrong (full log: $log) ────"
-    grep -E "error:|Error:|ERROR|failed|Failed|Signing|provisioning|ONOWatch|ONOWidget" "$log" \
+    grep -E "error:|Error:|ERROR|failed|Failed|Could not|Signing|provisioning|ONOWatch|ONOWidget" "$log" \
       | grep -v "^warning" | grep -v "^ *export " | sort -u | head -25
     echo "──────────────────────────────────────────"
     echo "Copy the lines above (or send $log) to get it fixed."
