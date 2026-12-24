@@ -317,12 +317,44 @@ class _HomeScreenState extends State<HomeScreen> {
                 // A new brief stays in view until it has been opened once.
                 if (!_yesterday &&
                     brief != null &&
+                    !_planOpen(system) &&
                     !system.isDone('brief:seen:${brief.id}')) ...[
                   const SizedBox(height: 12),
                   _BriefCard(brief: brief),
                 ],
+                // "Your plan", as it was: folded to one line, or open in full.
+                if (!_yesterday) ...[
+                  _PlanToggle(now: _now),
+                  if (_planOpen(system)) ...[
+                    const _GoalsCard(),
+                    _GrowthCard(now: _now),
+                    _WeekCard(now: _now),
+                    _MeetingsCard(now: _now),
+                    if (brief != null) ...[
+                      const SizedBox(height: 12),
+                      _BriefCard(brief: brief),
+                    ],
+                    const SectionHeader('Today\'s inputs'),
+                    if (system.isBuiltInPerson)
+                      _InputsStrip(date: today, month: system.programMonth)
+                    else
+                      _GeneralInputs(date: today),
+                    if (system.isBuiltInPerson) ...[
+                      const SectionHeader('Body'),
+                      _BodyCard(date: today),
+                    ],
+                    const SectionHeader('Carry this'),
+                    if (system.isBuiltInPerson)
+                      _CoachNote(day: system.programDay)
+                    else
+                      const _QuestionCard(),
+                  ],
+                ],
                 _LaterToday(
-                  next: _yesterday ? null : _planNext(system, _now),
+                  // The folded plan line already names the next step.
+                  next: _yesterday || !_planOpen(system)
+                      ? null
+                      : _planNext(system, _now),
                   tiles: _sectionTiles(system, date, today, brief),
                 ),
               ],
@@ -1254,6 +1286,104 @@ class _RestCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+const _planOpenKey = 'today:plan_open';
+const _planFoldedKey = 'today:plan_folded';
+
+/// Open when chosen — and in the first week, until folded once, so the
+/// goal they just wrote isn't hidden.
+bool _planOpen(PersonalSystemProvider system) =>
+    system.isDone(_planOpenKey) ||
+    (system.programDay <= 7 && !system.isDone(_planFoldedKey));
+
+void _togglePlan(PersonalSystemProvider system) {
+  final open = _planOpen(system);
+  system.setDone(_planOpenKey, !open);
+  if (open) system.setDone(_planFoldedKey, true);
+}
+
+/// "Your plan": goals, growth, the week, meetings and inputs, collapsed to
+/// one summary line until opened. Today remembers the choice.
+class _PlanToggle extends StatelessWidget {
+  final DateTime now;
+  const _PlanToggle({required this.now});
+
+  @override
+  Widget build(BuildContext context) {
+    final system = context.watch<PersonalSystemProvider>();
+    final open = _planOpen(system);
+    final (done, set) = system.weekOutcomeScore(now);
+    final meetings = system
+        .meetingsFor(now)
+        .where(PersonalSystemProvider.isRealMeeting)
+        .length;
+    final summary = [
+      if (system.activeGoals.isNotEmpty)
+        '${system.activeGoals.length} goal${system.activeGoals.length == 1 ? '' : 's'}',
+      if (system.focusArea() != null) system.focusArea()!.name,
+      if (system.quarterFocus case final q?) 'quarter: $q',
+      if (set > 0) 'week $done/$set',
+      if (meetings > 0) '$meetings meeting${meetings == 1 ? '' : 's'}',
+    ].join(' · ');
+    // While folded, the one thing the plan asks next stays in view.
+    String? next;
+    if (!open) {
+      final outcomes = system.weekOutcomes(now);
+      for (final (i, o) in outcomes.indexed) {
+        if (o.trim().isNotEmpty && !system.weekOutcomeDone(now, i)) {
+          next = 'Next: $o';
+          break;
+        }
+      }
+      final area = system.focusArea();
+      if (next == null && area != null) {
+        final drill = system.drillFor(area, now);
+        final reps = system.drillRepsThisWeek(area, drill, now);
+        if (reps < PersonalSystemProvider.repsPerDrill) {
+          next = 'Practise ${PersonalSystemProvider.repsPerDrill == 2 ? 'twice' : '${PersonalSystemProvider.repsPerDrill} times'} this week: ${drill.title}${reps == 0 ? '' : ' · $reps done'}';
+        }
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: OnoCard(
+        key: const Key('plan-toggle'),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        onTap: () => _togglePlan(system),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('YOUR PLAN', style: AppText.eyebrow()),
+                  const SizedBox(height: 2),
+                  Text(
+                      summary.isEmpty
+                          ? 'Goals, growth, the week, inputs'
+                          : summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.body(color: AppColors.white)),
+                  if (next != null) ...[
+                    const SizedBox(height: 2),
+                    Text(next,
+                        key: const Key('plan-next'),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.small(color: AppColors.accent)),
+                  ],
+                ],
+              ),
+            ),
+            Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                color: AppColors.grey),
+          ],
+        ),
       ),
     );
   }
@@ -3424,7 +3554,7 @@ class _LaterToday extends StatelessWidget {
         if (next != null) ...[
           const SizedBox(height: 4),
           Text(next!,
-              key: const Key('plan-next'),
+              key: const Key('later-next'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppText.small(color: AppColors.accentSoft)),

@@ -214,6 +214,21 @@ class _Journey extends StatelessWidget {
                           system.hasStarted ? '${system.dayOfMonth}' : '0',
                           'day of month $month',
                           unit: '/30')),
+                  Expanded(
+                      key: const Key('program-daily-avg'),
+                      child: StatTile(
+                          // Kept out of 10; shown on the list's own scale.
+                          (system.statsForMonth(month).daily10Average *
+                                  system.dailyCount /
+                                  10)
+                              .toStringAsFixed(1),
+                          'daily avg this month',
+                          unit: '/${system.dailyCount}')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   // Days held, each number with its period (excused days
                   // left out, as in the month review).
                   Expanded(
